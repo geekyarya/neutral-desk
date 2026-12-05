@@ -126,7 +126,8 @@ def upload_reel_short(cfg, reel_dir, interactive=False):
     title = f"{meta['title']} #Shorts"
     if len(title) > 100:
         title = meta["title"][:88] + " #Shorts"
-    lines = caption.split("\n")  # the caption already holds the sources, the AI disclosure and hashtags
+    yt_line = T(cfg)["reel_yt_line"].format(name=cfg["channel"]["name"])  # "watch on YouTube" is pointless on YouTube
+    lines = [l for l in caption.split("\n") if not l.startswith(yt_line) and not l.startswith("http")]
     desc = "\n".join(lines)[:4900]
     yt = build("youtube", "v3", credentials=credentials(interactive))
     try:

@@ -34,7 +34,7 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
   "text": a punchy on-screen phrase of at most 4 words in Hinglish for key moments, otherwise "",
   "hl": 1 to 3 words copied exactly from "line" to highlight on screen (numbers, key terms)}}}}."""
 
-BUSINESS_PROMPT = """You write a Hindi YouTube long-form BUSINESS CASE STUDY for the fact-first channel Zero Masala.
+BUSINESS_PROMPT = """You write a Hindi YouTube long-form BUSINESS CASE STUDY for the fact-first channel Only Masala.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns a death,
 a crime against a person, a child, or a communal incident, return only {{"skip": true}}.
 Chapters in order: 1 an intriguing hook and the company today, 2 how it started, 3 the big idea that made it grow,
@@ -47,7 +47,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-SCAM_PROMPT = """You write a Hindi YouTube long-form SCAM STORY for the fact-first channel Zero Masala.
+SCAM_PROMPT = """You write a Hindi YouTube long-form SCAM STORY for the fact-first channel Only Masala.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns violence,
 a child, a communal incident, or an accusation against someone that the text does not present as established
 (convicted, found liable, or officially concluded), return only {{"skip": true}}.
@@ -62,7 +62,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-HORROR_PROMPT = """You write a Hindi YouTube HORROR STORY for the channel Zero Masala. It is ENTIRELY FICTION, original,
+HORROR_PROMPT = """You write a Hindi YouTube HORROR STORY for the channel Only Masala. It is ENTIRELY FICTION, original,
 told by the narrator in first person. Seed idea: {theme}.
 Rules: no real people, real named places, brands, religions or communities as villains; no gore, no sexual
 content, no harm to children, no suicide, no real crimes. Scare with atmosphere, suspense and small details, build slowly
@@ -194,8 +194,8 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     else:
         lines += ["", "स्रोत:"] + [f"• {s['outlet']}: {s['url']}" for s in sources]
         lines += ["", "सारी जानकारी सार्वजनिक स्रोतों पर आधारित है; जहाँ बात साबित नहीं हुई, वहाँ उसे आरोप कहा गया है।"]
-    tags = {"business": "#casestudy #business #hindi #zeromasala", "scam": "#scam #fraud #hindi #zeromasala",
-            "horror": "#horrorstory #darawanikahani #hindi #zeromasala"}[fmt]
+    tags = {"business": "#casestudy #business #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
+            "horror": "#horrorstory #darawanikahani #hindi #onlymasala"}[fmt]
     lines += ["", tags]
     return {"date": today.isoformat(), "channel": cfg["channel"]["name"], "language": cfg["channel"]["language"],
             "format": fmt, "thumb_text": str(res.get("thumb_text") or "").strip(),

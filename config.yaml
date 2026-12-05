@@ -11,9 +11,10 @@ style:
 #   babbar  = "Babbar Bhai", a fiery shouting lion anchor (loud, sarcastic, strong-but-not-abusive words)
 
 channel:
-  name: "Zero Masala"                # shown on screen
-  spoken_name: "ज़ीरो मसाला"          # how the anchor says it (write in the episode's language)
-  tagline: "खबर, बिना मसाला"
+  name: "Only Masala"                # shown on screen
+  spoken_name: "ओनली मसाला"           # how the anchor says it (write in the episode's language)
+  tagline: "खबर, क्रिकेट, रहस्य और बहुत सारा मसाला"
+  youtube_url: ""                    # optional: the YouTube channel link, added to Reel captions when set
   language: "hi"                     # hi = Hindi, en = English
 
 # How stories are chosen and checked
@@ -176,12 +177,12 @@ reels:
     - {hour: 21, type: cricket_news}                   # 21:07
   supernatural_query: '(ghost OR haunted OR paranormal OR UFO OR "black magic" OR exorcism OR tantrik OR mysterious OR "unexplained") India when:3d'
   hashtags:
-    news: ["#hindinews", "#news", "#indianews", "#factcheck", "#zeromasala", "#reels"]
-    mystery: ["#mystery", "#rahasya", "#unsolvedmysteries", "#history", "#hindi", "#zeromasala", "#reels"]
-    cricket: ["#cricket", "#teamindia", "#indiancricket", "#cricketnews", "#hindi", "#zeromasala", "#reels"]
-    cars: ["#carnews", "#cars", "#carsofindia", "#ev", "#hindi", "#zeromasala", "#reels"]
-    celeb: ["#bollywood", "#celebnews", "#entertainment", "#hindi", "#zeromasala", "#reels"]
-    supernatural: ["#ajabgajab", "#mystery", "#strangenews", "#hindinews", "#zeromasala", "#reels"]
+    news: ["#hindinews", "#news", "#indianews", "#factcheck", "#onlymasala", "#reels"]
+    mystery: ["#mystery", "#rahasya", "#unsolvedmysteries", "#history", "#hindi", "#onlymasala", "#reels"]
+    cricket: ["#cricket", "#teamindia", "#indiancricket", "#cricketnews", "#hindi", "#onlymasala", "#reels"]
+    cars: ["#carnews", "#cars", "#carsofindia", "#ev", "#hindi", "#onlymasala", "#reels"]
+    celeb: ["#bollywood", "#celebnews", "#entertainment", "#hindi", "#onlymasala", "#reels"]
+    supernatural: ["#ajabgajab", "#mystery", "#strangenews", "#hindinews", "#onlymasala", "#reels"]
   celeb_query: 'Bollywood (film OR trailer OR "box office" OR award OR OTT OR actor OR actress) India when:1d'
   cars_query: '(car OR SUV OR EV OR bike) (launch OR price OR "launched" OR unveils OR sales) India when:2d'
   cricket_query: 'cricket (India OR "Team India" OR BCCI OR IPL OR "Test series" OR ODI OR T20) when:2d'

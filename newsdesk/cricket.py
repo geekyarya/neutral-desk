@@ -23,7 +23,7 @@ CRICKET_QUERIES = ["cricket match stadium", "India cricket team"]
 
 def _prompts():
     from .reels import COMMON_RULES, extra_keys
-    news = """You write 20-30 second cricket news Reels for a fact-first channel called Zero Masala.
+    news = """You write 20-30 second cricket news Reels for a fact-first channel called Only Masala.
 Below are recent cricket headlines from different outlets. Pick the ONE story that matters most to Indian fans
 right now (an ongoing or just-finished India match, series or tournament first; otherwise a major India player or
 team story). Use all items about that same story. State scores, results and numbers ONLY if they appear in the
@@ -37,7 +37,7 @@ prediction. If nothing is about cricket involving India, return {{"index": []}}.
 ITEMS:
 {items}
 """
-    stats = """You write 20-30 second cricket "stats face-off" Reels for a fact-first channel called Zero Masala.
+    stats = """You write 20-30 second cricket "stats face-off" Reels for a fact-first channel called Only Masala.
 Compare {a} and {b} using ONLY the numbers below (from Wikipedia, as of {date}). Hook with a question
 fans argue about, give 3-4 striking head-to-head numbers, then a fair verdict (who leads in what; both have strengths).
 Do not invent any number, rank or record that is not in the data. Say the stats are as per Wikipedia.
@@ -46,7 +46,7 @@ Do not invent any number, rank or record that is not in the data. Say the stats 
 
 {style}
 """
-    celeb = """You write 20-30 second celebrity news Reels for a fact-first channel called Zero Masala.
+    celeb = """You write 20-30 second celebrity news Reels for a fact-first channel called Only Masala.
 Below are recent headlines about Indian film, TV, music and sports celebrities. Pick the ONE most talked-about
 item about their PUBLIC work or public statements (film or show releases, box office, trailers, awards, public
 appearances, announcements, interviews). Use all items about that same story. Attribute everything to the outlet
@@ -62,7 +62,7 @@ Keep it light, playful and respectful; tease the news, never the person's privat
 ITEMS:
 {items}
 """
-    cars = """You write 20-30 second car news Reels for a fact-first channel called Zero Masala.
+    cars = """You write 20-30 second car news Reels for a fact-first channel called Only Masala.
 Below are recent headlines about cars, bikes and EVs in India. Pick the ONE most interesting item for Indian
 buyers (a launch, price, new feature, EV news, sales record, recall). Use all items about that same story. State
 prices, specs and dates ONLY if they appear in the items; attribute them ("according to ..."); never invent a number.
