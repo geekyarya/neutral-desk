@@ -25,9 +25,12 @@ WIKI_UA = {"User-Agent": "ZeroMasalaBot/1.0 (https://geekyarya.github.io/neutral
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 COMMON_RULES = """Return JSON with these keys:
-- "title": on-screen hook, max 45 characters, in {language_short}.
+- "title": on-screen hook, max 45 characters, in {language_short}; punchy and provocative is fine, but it must be
+  accurate to the reports (no false or exaggerated claims).
 - "script": what the narrator says, {words} words, in {language}
-  Start with a fresh hook built from THIS story's most surprising detail (never a stock opener such as "ब्रेकिंग",
+  Frame the story around what is DISPUTED: who says what, what is established and what is only alleged; never
+  declare anyone guilty, never take a side, never incite hatred against any community, religion or caste, never
+  attack a private person. Start with a fresh hook built from THIS story's most surprising detail (never a stock opener such as "ब्रेकिंग",
   "दोस्तों" or "क्या आप जानते हैं"), vary sentence structure from video to video, and finish with one short
   original takeaway or a question for the viewer. No greeting, no sign-off.
 - "caption": Instagram caption, 2-3 short sentences in {language_short}, no hashtags.

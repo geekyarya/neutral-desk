@@ -24,9 +24,10 @@ CRICKET_QUERIES = ["cricket match stadium", "India cricket team"]
 def _prompts():
     from .reels import COMMON_RULES, extra_keys
     news = """You write 20-30 second cricket news Reels for a fact-first channel called Only Masala.
-Below are recent cricket headlines from different outlets. Pick the ONE story that matters most to Indian fans
-right now (an ongoing or just-finished India match, series or tournament first; otherwise a major India player or
-team story). Use all items about that same story. State scores, results and numbers ONLY if they appear in the
+Below are recent cricket headlines from different outlets. Pick the ONE most controversial or hotly debated story
+Indian fans are arguing about (a row, spat, selection or captaincy debate, umpiring or DRS dispute, ban, criticism of a
+player or board); if nothing is controversial, pick the biggest India story. Present what each side says, what is
+established and what is only alleged; never declare anyone guilty and never mock or run down a player personally. Use all items about that same story. State scores, results and numbers ONLY if they appear in the
 items; attribute anything reported by a single outlet ("according to ..."); never invent a score, player quote or
 prediction. If nothing is about cricket involving India, return {{"index": []}}.
 """ + COMMON_RULES + extra_keys + """- "index": list of the numbers of the items about the chosen story.
@@ -48,12 +49,13 @@ Do not invent any number, rank or record that is not in the data. Say the stats 
 """
     celeb = """You write 20-30 second celebrity news Reels for a fact-first channel called Only Masala.
 Below are recent headlines about Indian film, TV, music and sports celebrities. Pick the ONE most talked-about
-item about their PUBLIC work or public statements (film or show releases, box office, trailers, awards, public
-appearances, announcements, interviews). Use all items about that same story. Attribute everything to the outlet
+item about a public CONTROVERSY or row involving their public conduct or public statements (a backlash, boycott call,
+spat, criticism, legal notice, clash with another celebrity or institution, a remark that sparked debate). Use all items about that same story. Attribute everything to the outlet
 ("according to ..."), state only what the items say, never add rumours, quotes or details.
-SKIP (return {{"index": []}}) anything about: deaths, illness or health, affairs, breakups or divorce, children,
-leaked photos or videos, arrests or unproven legal allegations, body-shaming, or gossip without a named outlet.
-Keep it light, playful and respectful; tease the news, never the person's private life.
+Present both sides, attribute every claim to its outlet, and say clearly what is only alleged. SKIP (return
+{{"index": []}}) anything about: deaths, illness or health, affairs, breakups or divorce, children, leaked photos or
+videos, allegations of sexual offences or abuse, body-shaming, or gossip without a named outlet. Never declare anyone
+guilty; stay with their public conduct, never their private life.
 """ + COMMON_RULES + extra_keys + """- "index": list of the numbers of the items about the chosen story.
 
 {style}

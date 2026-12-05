@@ -29,11 +29,13 @@ editor:
   max_articles_per_story: 8
   cluster_distance: 0.85    # lower = stricter grouping of articles into one story
   # "hot" stories rank higher: each keyword found in the headlines adds hot_weight (max 2 keywords)
-  hot_weight: 4
+  hot_weight: 14            # controversy first: a disputed story outranks a merely widely-covered one
   hot_topics: ["war", "attack", "strike", "missile", "drone", "army", "military", "border", "clash", "tension",
                "ceasefire", "terror", "protest", "agitation", "bandh", "march", "controversy", "row", "slams",
                "outrage", "scam", "raid", "arrest", "ban", "boycott", "resign", "probe", "allegation",
-               "Pakistan", "China", "infiltration", "crackdown", "unrest"]
+               "Pakistan", "China", "infiltration", "crackdown", "unrest", "backlash", "accused", "denies", "defends",
+               "slammed", "trolled", "criticised", "condemn", "demand", "FIR", "court", "notice", "walkout",
+               "war of words", "spat", "dispute", "alleges", "blames", "u-turn", "sacked", "suspended"]
   # spelling mistakes the AI keeps making: "wrong": "right" (applied to all text, screen and voice)
   spelling_fixes:
     "जलडममध्य": "जलडमरूमध्य"
@@ -128,7 +130,7 @@ shorts:
   count: 2             # 1 top story + 1 celeb news (when the bulletin has one)
 
 # What the daily long video is, by weekday (Mon..Sun): news | business | scam | horror
-daily_formats: [news, business, news, scam, horror, news, news]
+daily_formats: [news, scam, news, scam, news, news, news]   # controversy only: news and scandal stories
 
 special:
   words: "180 to 210"          # per chapter (6-7 chapters, about 5-6 minutes in all)
@@ -152,7 +154,7 @@ special:
                   "लिफ्ट में तेरहवीं मंज़िल", "रात को बजता पुराना रेडियो", "खाली अस्पताल का लंबा गलियारा",
                   "मेले के बाद की सुनसान झांकी", "रात की बस का आखिरी यात्री", "नई कॉलोनी का बंद फ्लैट"]
 
-bulletin_extras: [cricket, celeb, cars, supernatural]   # rapid-round segments added after the cross-checked stories
+bulletin_extras: [cricket, celeb]   # rapid-round segments added after the cross-checked stories
 
 # Sunday "week in review" (made from the week's daily scripts, no AI calls)
 weekly:
@@ -164,28 +166,28 @@ weekly:
 #   supernatural = a current "strange claim" news report, always attributed, never presented as true
 reels:
   words: "45 to 60"           # ~20-30 s of Hindi speech at the configured speed
-  slots:                      # priority: cricket > celeb and mystery > cars > news. youtube: true = also a YouTube Short
-    - {hour: 9,  type: cricket_news, youtube: true}   # cron-job.org jobs exist for slots 0-5, 8 and 9
+  slots:                      # controversy only: disputed news, cricket rows, celebrity rows. youtube: true = also a Short
+    - {hour: 9,  type: news, youtube: true}
     - {hour: 12, type: celeb}
-    - {hour: 15, type: cars}
+    - {hour: 15, type: news}
     - {hour: 18, type: cricket_news, youtube: true}
-    - {hour: 20, type: cricket_stats, youtube: true}
+    - {hour: 20, type: cricket_stats, youtube: true}   # "who is better?" debates
     - {hour: 22, type: celeb}
-    - {hour: 10, type: mystery, enabled: false}        # 10:37 (off: 8 strong Reels a day instead of 10)
+    - {hour: 10, type: news, enabled: false}           # 10:37 (off)
     - {hour: 13, type: news, enabled: false}           # 13:37 (off)
-    - {hour: 16, type: mystery}                        # 16:07
+    - {hour: 16, type: news}                           # 16:07
     - {hour: 21, type: cricket_news}                   # 21:07
   supernatural_query: '(ghost OR haunted OR paranormal OR UFO OR "black magic" OR exorcism OR tantrik OR mysterious OR "unexplained") India when:3d'
   hashtags:
-    news: ["#hindinews", "#news", "#indianews", "#factcheck", "#onlymasala", "#reels"]
+    news: ["#controversy", "#hindinews", "#news", "#indianews", "#factcheck", "#onlymasala", "#reels"]
     mystery: ["#mystery", "#rahasya", "#unsolvedmysteries", "#history", "#hindi", "#onlymasala", "#reels"]
-    cricket: ["#cricket", "#teamindia", "#indiancricket", "#cricketnews", "#hindi", "#onlymasala", "#reels"]
+    cricket: ["#controversy", "#cricket", "#teamindia", "#indiancricket", "#cricketnews", "#hindi", "#onlymasala", "#reels"]
     cars: ["#carnews", "#cars", "#carsofindia", "#ev", "#hindi", "#onlymasala", "#reels"]
-    celeb: ["#bollywood", "#celebnews", "#entertainment", "#hindi", "#onlymasala", "#reels"]
+    celeb: ["#controversy", "#bollywood", "#celebnews", "#entertainment", "#hindi", "#onlymasala", "#reels"]
     supernatural: ["#ajabgajab", "#mystery", "#strangenews", "#hindinews", "#onlymasala", "#reels"]
-  celeb_query: 'Bollywood (film OR trailer OR "box office" OR award OR OTT OR actor OR actress) India when:1d'
+  celeb_query: 'Bollywood (controversy OR row OR backlash OR trolled OR slams OR boycott OR "legal notice" OR clash OR criticised OR defends) India when:2d'
   cars_query: '(car OR SUV OR EV OR bike) (launch OR price OR "launched" OR unveils OR sales) India when:2d'
-  cricket_query: 'cricket (India OR "Team India" OR BCCI OR IPL OR "Test series" OR ODI OR T20) when:2d'
+  cricket_query: 'cricket (controversy OR row OR spat OR slams OR backlash OR ban OR "war of words" OR criticised OR trolled OR sacked OR snub OR selection) India when:2d'
   # player pairs for the stats face-off Reels (English Wikipedia titles; stats come from their infoboxes)
   cricket_pairs: [["Virat Kohli", "Rohit Sharma"], ["Virat Kohli", "Sachin Tendulkar"], ["Jasprit Bumrah", "Mohammed Shami"],
                   ["Rohit Sharma", "Sachin Tendulkar"], ["Virat Kohli", "Babar Azam"], ["Jasprit Bumrah", "Pat Cummins"],
