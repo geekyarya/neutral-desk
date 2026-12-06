@@ -28,7 +28,7 @@ on:
       video_type:
         description: "Today's video type (auto = by weekday, set in config.yaml)"
         type: choice
-        options: [auto, news, business, scam, horror]
+        options: [auto, business, explainer, scam, horror, news]
         default: auto
       llm:
         description: "Writer (test the backup with ollama)"
