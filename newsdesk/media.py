@@ -75,13 +75,13 @@ def _tokens(text):
     return {w for w in re.findall(r"[a-z]{2,}", str(text).lower()) if w not in STOP}
 
 
-def relevant(query, *texts, strict=False):
+def relevant(query, *texts, strict=False, min_hits=1):
     """True if a search hit's title/tags mention the query's distinctive words (names, places), so photos fit the
     story. strict: ALL distinctive words must appear (so "KL Rahul" never matches a file about another Rahul)."""
     want = _tokens(query)
     key = want - GENERIC or want
     have = _tokens(" ".join(str(t) for t in texts))
-    return key <= have if strict else bool(key & have)
+    return key <= have if strict else len(key & have) >= min(min_hits, len(key))
 
 
 def dedupe(items):
@@ -125,7 +125,7 @@ def commons_photos(query, out_dir, prefix, limit=1):
     return found
 
 
-def openverse_images(query, out_dir, prefix, limit=1):
+def openverse_images(query, out_dir, prefix, limit=1, min_hits=1):
     """Creative Commons photos (Flickr and more) from Openverse that allow commercial use and adaptation."""
     out_dir = Path(out_dir)
     found = []
@@ -140,7 +140,8 @@ def openverse_images(query, out_dir, prefix, limit=1):
             break
         if (res.get("width") or 0) < 800:
             continue
-        if not relevant(query, res.get("title"), " ".join(t.get("name", "") for t in res.get("tags") or [])):
+        if not relevant(query, res.get("title"), " ".join(t.get("name", "") for t in res.get("tags") or []),
+                        min_hits=min_hits):
             continue  # not clearly about the subject
         try:
             img = requests.get(res["url"], headers=WIKI_UA, timeout=30)

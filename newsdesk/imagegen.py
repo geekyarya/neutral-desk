@@ -79,7 +79,10 @@ def stock_photo(query, path_stem):
     """A real, freely licensed photo matching a short search phrase (Openverse, then Commons). -> (path, credit)."""
     from .media import commons_photos, openverse_images
     folder = Path(path_stem).parent
-    got = openverse_images(query, folder, Path(path_stem).name, limit=1)
+    import re
+    got = openverse_images(query, folder, Path(path_stem).name, limit=1, min_hits=2)  # two query words must match
+    got = [g for g in got if not re.search(r"\b(pdf|letter|report|document|scan|page|audit|memo|form|sign)\b",
+                                           g.get("title") or "", re.I)]  # no scanned paperwork
     if not got:
         got = commons_photos(query, folder, Path(path_stem).name, limit=1)
     if got:

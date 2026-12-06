@@ -175,6 +175,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
                 f"फॉलो कीजिए {name}।",
         "horror": f"तो दोस्तों, ये थी आज की काल्पनिक डरावनी कहानी। कैसी लगी, कमेंट में बताइए, और {name} को फॉलो कीजिए। "
                   "अब नींद आएगी या नहीं, ये आप जानिए!",
+        "explainer": "",
     }[fmt]
     scene_fmt = fmt in ("business", "scam", "explainer")
     if scene_fmt:
