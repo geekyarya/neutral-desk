@@ -11,8 +11,9 @@ from .strings import date_text
 
 WIKI = "https://en.wikipedia.org/w/api.php"
 UA = {"User-Agent": "ZeroMasalaBot/1.0 (https://geekyarya.github.io/neutral-desk/)"}
-SPECIAL = ("business", "scam", "horror")
-LABEL = {"business": "केस स्टडी", "scam": "घोटाले की कहानी", "horror": "काल्पनिक डरावनी कहानी"}
+SPECIAL = ("business", "scam", "explainer", "horror")
+LABEL = {"business": "केस स्टडी", "scam": "घोटाले की कहानी", "explainer": "रोचक जानकारी",
+         "horror": "काल्पनिक डरावनी कहानी"}
 SFX = ["wind", "creak", "heartbeat", "whisper", "knock", "footsteps", "bell", "silence"]
 SCENES = ["house", "forest", "corridor", "road", "well", "station", "room", "village"]
 
@@ -21,15 +22,20 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
 - "hook": 2 short spoken sentences in Hindi that open the video with a curious question or surprising claim taken from
   the text (no greeting, no channel name).
 - "summary": 2 sentences in Hindi for the video description.
-- "thumb_text": 3 to 5 punchy Hinglish words for the thumbnail banner (e.g. "Hero का Double Game!").
-- "thumb_image": an English prompt for the thumbnail illustration: one bold, symbolic close-up scene with generic
-  fictional characters, the main subject large in the lower two thirds of the frame.
+- "thumb_text": 2 to 4 huge punchy words for the thumbnail's first line, in Hinglish (e.g. "BYD से भी बड़ा").
+- "thumb_sub": 3 to 5 words for the thumbnail's second line (e.g. "चीन की नई ऑटो ताकत").
+- "thumb_photo": a short English search phrase for a real photo of the main subject (a product, brand, building or
+  place; never a named person), e.g. "Chery SUV car showroom".
+- "thumb_image": an English prompt for a backup thumbnail illustration: one bold, symbolic scene with generic
+  fictional characters.
 - "chapters": exactly 6 chapters, each {{"title": short Hindi chapter title (max 35 characters),
   "music": "tense" | "upbeat" | "chill",
   "visuals": 2-3 English Wikipedia article titles of the SPECIFIC companies, products or places in this chapter,
   "scenes": exactly 5 scenes, each {{"line": 1-2 spoken sentences in Hindi (Devanagari), 25 to 35 words, in a warm,
   conversational storyteller voice,
-  "image": an English prompt describing what to illustrate for this line: setting, action, mood, with GENERIC
+  "photo": a short English search phrase (2 to 5 words) for a real stock-style photo of what this line is about: a
+  product, brand, factory, city, vehicle or everyday scene; never a named person,
+  "image": a backup English prompt describing what to illustrate for this line: setting, action, mood, with GENERIC
   FICTIONAL characters (e.g. "a middle-aged businessman in a navy suit"); never a real named person's face, no text,
   "text": a punchy on-screen phrase of at most 4 words in Hinglish for key moments, otherwise "",
   "hl": 1 to 3 words copied exactly from "line" to highlight on screen (numbers, key terms)}}}}."""
@@ -40,6 +46,19 @@ a crime against a person, a child, or a communal incident, return only {{"skip":
 Chapters in order: 1 an intriguing hook and the company today, 2 how it started, 3 the big idea that made it grow,
 4 the turning point or crisis, 5 what happened next (state numbers and dates only if they are in the text), 6 three
 clear lessons for viewers. Neutral tone, no investment advice, no claims beyond the text. {style}
+Return JSON with:
+""" + SCENE_KEYS + """
+
+WIKIPEDIA TEXT:
+{text}
+"""
+
+EXPLAINER_PROMPT = """You write a Hindi YouTube long-form EXPLAINER ("interesting things") for the fact-first channel Only Masala.
+Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns violence,
+a crime against a person, a child, or a communal incident, return only {{"skip": true}}.
+Structure: a curiosity hook (a surprising question), then why this matters, how it works or how it began, the key
+numbers and facts from the text, the surprising twist or rivalry, what it means for India or for the viewer, and a
+closing takeaway. State numbers and dates only if they are in the text. Neutral tone. {style}
 Return JSON with:
 """ + SCENE_KEYS + """
 
@@ -127,6 +146,7 @@ def _clean_scene_chapters(res, cfg):
             sc = _fix_spelling({**sc, "line": str(sc["line"]).strip()}, fixes)
             line = sc["line"]
             scenes.append({"line": line, "image": str(sc.get("image") or "")[:500],
+                           "photo": str(sc.get("photo") or "").strip()[:80],
                            "text": str(sc.get("text") or "").strip()[:30],
                            "hl": [w for w in (sc.get("hl") or []) if isinstance(w, str) and w in line][:3]})
         if len(scenes) >= 3:
@@ -140,6 +160,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     name = cfg["channel"].get("spoken_name") or cfg["channel"]["name"]
     title = str(res.get("title") or "").strip()
     intro_txt = {
+        "explainer": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज का सवाल है: {title}। जवाब जानकर आप हैरान रह जाएंगे!",
         "business": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज की केस स्टडी है: {title}। "
                     "आखिर तक देखिएगा, क्योंकि आखिर में काम की सीख मिलेगी!",
         "scam": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज की कहानी है एक घोटाले की: {title}। "
@@ -155,11 +176,12 @@ def _episode(cfg, fmt, res, chapters, sources, today):
         "horror": f"तो दोस्तों, ये थी आज की काल्पनिक डरावनी कहानी। कैसी लगी, कमेंट में बताइए, और {name} को फॉलो कीजिए। "
                   "अब नींद आएगी या नहीं, ये आप जानिए!",
     }[fmt]
-    scene_fmt = fmt in ("business", "scam")
+    scene_fmt = fmt in ("business", "scam", "explainer")
     if scene_fmt:
         hook = str(res.get("hook") or "").strip()
         intro_txt = hook or intro_txt
         outro_txt = {"business": f"तो ये थी आज की कहानी। पसंद आई हो तो वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
+                     "explainer": f"तो ये थी आज की रोचक कहानी। अगर कुछ नया जाना हो तो वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
                      "scam": f"तो ये थी पूरी कहानी। सतर्क रहिए, और ये वीडियो उन्हें भी भेजिए जिन्हें इसकी ज़रूरत है। "
                              f"{name} को फॉलो कीजिए।"}[fmt]
     segs = [{"id": "intro", "kind": "intro", "headline": title, "script": intro_txt}]
@@ -183,7 +205,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
         segs.append(seg)
     segs.append({"id": "outro", "kind": "outro", "headline": name, "script": outro_txt})
     tag = LABEL[fmt]
-    yt_title = f"{title} | {'Case Study' if fmt == 'business' else 'Scam Story' if fmt == 'scam' else tag}" \
+    yt_title = f"{title} | {'Case Study' if fmt == 'business' else 'Scam Story' if fmt == 'scam' else 'Explained' if fmt == 'explainer' else tag}" \
         if scene_fmt else f"{title} | {tag}"
     if len(yt_title) > 100:
         yt_title = title[:90]
@@ -194,11 +216,15 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     else:
         lines += ["", "स्रोत:"] + [f"• {s['outlet']}: {s['url']}" for s in sources]
         lines += ["", "सारी जानकारी सार्वजनिक स्रोतों पर आधारित है; जहाँ बात साबित नहीं हुई, वहाँ उसे आरोप कहा गया है।"]
-    tags = {"business": "#casestudy #business #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
+    tags = {"business": "#casestudy #business #hindi #onlymasala", "explainer": "#explained #interesting #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
             "horror": "#horrorstory #darawanikahani #hindi #onlymasala"}[fmt]
+    credits = list(dict.fromkeys(sc["credit"] for seg in segs for sc in seg.get("scenes") or [] if sc.get("credit")))
+    if credits:
+        lines += ["", "Photos: " + "; ".join(credits[:30])]
     lines += ["", tags]
     return {"date": today.isoformat(), "channel": cfg["channel"]["name"], "language": cfg["channel"]["language"],
-            "format": fmt, "thumb_text": str(res.get("thumb_text") or "").strip(),
+            "format": fmt, "thumb_text": str(res.get("thumb_text") or "").strip(), "thumb_sub": str(res.get("thumb_sub") or "").strip(),
+            "thumb_photo": str(res.get("thumb_photo") or "").strip()[:80],
             "thumb_image": str(res.get("thumb_image") or "").strip()[:500], "title": yt_title, "description": "\n".join(lines)[:4900], "tag": tag,
             "segments": segs}
 
@@ -238,7 +264,7 @@ def build_special(cfg, fmt, today=None):
         if not page:
             continue
         title, text = page
-        prompt = (BUSINESS_PROMPT if fmt == "business" else SCAM_PROMPT).format(
+        prompt = {"business": BUSINESS_PROMPT, "scam": SCAM_PROMPT, "explainer": EXPLAINER_PROMPT}[fmt].format(
             topic=title, text=text, words=words, style=style)
         res = complete_json(cfg, prompt)
         if res.get("skip"):

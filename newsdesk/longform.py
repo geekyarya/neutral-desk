@@ -296,7 +296,7 @@ def render_special(ep, cfg, out_dir):
                         img = None
                 if img is None:
                     img = photos[j % len(photos)] if photos else title_card(sc.get("text") or sg["headline"])
-                imgs.append((img, None))
+                imgs.append((img, sc.get("credit")))
             visual[k] = imgs
             continue
         if thumb_src is not None and sg["kind"] == "intro" and not horror:
@@ -470,17 +470,28 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
     img = _cover(base, W, H).convert("RGBA")
     d = ImageDraw.Draw(img)
     text = ep.get("thumb_text") or ep["segments"][0]["headline"]
-    if ep.get("thumb_text") and not horror:  # bold banner across the top, like the reference
-        big = Font(s(64), True)
-        lines = wrap(d, text, big, W - s(140), 2)
-        bh = s(24) + len(lines) * s(80)
-        d.rectangle([0, s(18), W, s(18) + bh], fill=(255, 214, 40))
-        d.rectangle([0, s(18), s(26), s(18) + bh], fill=ACCENT)
-        d.rectangle([W - s(26), s(18), W, s(18) + bh], fill=ACCENT)
-        y = s(30)
-        for line in lines:
-            big.draw(d, ((W - big.length(d, line)) / 2, y), line, (15, 15, 15))
-            y += s(80)
+    if ep.get("thumb_text") and not horror:  # huge two-colour headline plus a red sub-banner, like the reference
+        img.alpha_composite(Image.fromarray(np.dstack([np.zeros((H, W, 3), np.uint8),
+                            (np.clip(1 - np.linspace(0, 1, H) * 1.6, 0, 0.75) * 255).astype(np.uint8)[:, None].repeat(W, 1)]),
+                            "RGBA"))
+        d = ImageDraw.Draw(img)
+        big = Font(s(104), True)
+        words = text.split()
+        y = s(26)
+        for line in wrap(d, text, big, W - s(80), 2):
+            x = s(40)
+            for w in line.split():
+                last = w == words[-1]
+                big.draw(d, (x, y), w, (255, 214, 40) if last else (255, 255, 255), 8, (0, 0, 0))
+                x += big.length(d, w + " ")
+            y += s(112)
+        sub = ep.get("thumb_sub")
+        if sub:
+            sf = Font(s(56), True)
+            sw = sf.length(d, sub)
+            d.polygon([(s(40), y + s(8)), (s(70) + sw + s(40), y + s(8)), (s(40) + sw + s(40), y + s(88)),
+                       (s(10), y + s(88))], fill=(190, 20, 30))
+            sf.draw(d, (s(50), y + s(14)), sub, (255, 255, 255), 3, (0, 0, 0))
     else:
         img.alpha_composite(Image.fromarray(np.dstack([np.zeros((H, W, 3), np.uint8),
                                                        np.full((H, W), 120, np.uint8)]), "RGBA"))

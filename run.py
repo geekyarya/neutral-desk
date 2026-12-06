@@ -36,18 +36,20 @@ def load(d):
 def stage_script(cfg, d):
     from newsdesk.special import build_special, pick_format
     fmt = pick_format(cfg)
-    if fmt != "news":
-        print(f"Today's long video: {fmt}")
-        try:
-            ep = build_special(cfg, fmt)
-        except Exception as e:  # never lose the day's video: fall back to the news bulletin
-            print(f"   special episode failed ({e}); making the news bulletin instead")
-            ep = None
-        if ep:
-            save(ep, d)
-            print(f"\nScript ready ({fmt}): {ep['title']}")
-            return ep
-        print("   could not write the special episode; making the news bulletin instead")
+    if fmt != "news" or cfg.get("long_video_never_news"):
+        order = [fmt] + [f for f in ("business", "explainer", "scam") if f != fmt]
+        for f in order:  # never a news bulletin: if one format fails, try another
+            print(f"Today's long video: {f}")
+            try:
+                ep = build_special(cfg, f)
+            except Exception as e:
+                print(f"   {f} failed ({e})")
+                ep = None
+            if ep:
+                save(ep, d)
+                print(f"\nScript ready ({f}): {ep['title']}")
+                return ep
+        sys.exit("Could not write any case study or explainer right now; no long video today.")
     from newsdesk.cluster import cluster_stories
     from newsdesk.editor import build_episode
     from newsdesk.fetch import fetch_all
@@ -87,10 +89,10 @@ def stage_video(cfg, d, ep):
         print("Finding free photos for each story...")
         ep = add_story_images(ep, d, videos=not ep.get("format"))  # special videos: photos only, clips are rarely on-topic
         save(ep, d)
-    if ep.get("format") in ("business", "scam"):
+    if ep.get("format") in ("business", "scam", "explainer"):
         from newsdesk.imagegen import generate_scenes
-        print("Illustrating the scenes (free AI images)...")
-        ep = generate_scenes(ep, d)
+        print("Finding photos / illustrations for the scenes (all free)...")
+        ep = generate_scenes(ep, d, photos_first=(cfg.get("special") or {}).get("visuals", "photos") == "photos")
         save(ep, d)
     if ep.get("format") in ("business", "scam", "horror"):
         from newsdesk.longform import render_special

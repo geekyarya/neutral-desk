@@ -31,7 +31,14 @@ def credentials(interactive=True):
 
 def build_metadata(episode, cfg):
     if episode.get("format"):  # special long videos carry their own title and description
-        return {"title": episode["title"], "description": episode["description"]}
+        desc = episode["description"]
+        credits = list(dict.fromkeys(sc["credit"] for seg in episode["segments"] for sc in seg.get("scenes") or []
+                                     if sc.get("credit")))
+        if episode.get("thumb_credit"):
+            credits.append(episode["thumb_credit"])
+        if credits and "Photos:" not in desc:
+            desc = desc.replace("\n\n#", "\n\nPhotos: " + "; ".join(dict.fromkeys(credits))[:1200] + "\n\n#", 1)
+        return {"title": episode["title"], "description": desc[:4900]}
     t = T(cfg)
     name = cfg["channel"]["name"]
     stories = [s for s in episode["segments"] if s["kind"] == "story"]

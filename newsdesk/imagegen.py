@@ -75,18 +75,42 @@ def generate(prompt, path, seed=1, tries=5):
     return None
 
 
-def generate_scenes(ep, out_dir, workers=1):
+def stock_photo(query, path_stem):
+    """A real, freely licensed photo matching a short search phrase (Openverse, then Commons). -> (path, credit)."""
+    from .media import commons_photos, openverse_images
+    folder = Path(path_stem).parent
+    got = openverse_images(query, folder, Path(path_stem).name, limit=1)
+    if not got:
+        got = commons_photos(query, folder, Path(path_stem).name, limit=1)
+    if got:
+        return got[0]["path"], got[0].get("credit")
+    return None, None
+
+
+def generate_scenes(ep, out_dir, workers=1, photos_first=True):
     """Illustrate every scene of a case-study episode; stores scene['path'] (relative) when it worked."""
     out_dir = Path(out_dir)
     folder = out_dir / "scenes"
     folder.mkdir(exist_ok=True)
-    jobs = []
+    jobs, stock_n = [], 0
     for seg in ep["segments"]:
         for j, sc in enumerate(seg.get("scenes") or []):
+            if photos_first and sc.get("photo"):  # real photos first: they match the topic and look like the reference
+                path, credit = stock_photo(sc["photo"], folder / f"{seg['id']}-{j:02d}-p")
+                if path:
+                    sc["path"], sc["credit"] = str(Path(path).relative_to(out_dir)), credit
+                    stock_n += 1
+                    continue
             if sc.get("image"):
                 jobs.append((sc, folder / f"{seg['id']}-{j:02d}.jpg", len(jobs) + 11))
-    if ep.get("thumb_image"):
+    if photos_first and ep.get("thumb_photo"):
+        path, credit = stock_photo(ep["thumb_photo"], folder / "thumb-p")
+        if path:
+            ep["thumb_path"], ep["thumb_credit"] = str(Path(path).relative_to(out_dir)), credit
+            stock_n += 1
+    if ep.get("thumb_image") and not ep.get("thumb_path"):
         jobs.append((ep, folder / "thumb.jpg", 3))
+    print(f"   stock photos: {stock_n} found")
 
     def run(job):
         target, path, seed = job
