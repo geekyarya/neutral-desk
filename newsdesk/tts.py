@@ -36,8 +36,9 @@ def _ffmpeg_audio(audio, sr_in, chain):
 
 class Speaker:
     """Text to speech. Engines:
+      edge   - Microsoft Edge neural Hindi voice (free, no key, no daily quota, one consistent voice)
       gemini - Gemini speech model with acting directions (natural, expressive; uses GEMINI_API_KEY)
-      piper  - offline Piper voice (always available; used as the fallback)
+      piper  - offline Piper voice (always available; the last fallback)
     """
 
     def __init__(self, cfg):
@@ -46,6 +47,7 @@ class Speaker:
         self.pz = persona(cfg)
         self.engine = self.pz.get("tts_engine", self.t.get("engine", "piper"))
         self.gemini_off = False
+        self.edge_off = False
         self.pinned = None  # when set, only this Gemini speech model is used (keeps one voice per episode)
         self.variant = 0    # prompt style for the voice; stepped down if the voice reads its instructions
         self._piper_voice = None
@@ -199,10 +201,50 @@ class Speaker:
         self.last_engine = "piper"
         return np.concatenate(parts), sr
 
+    # ---------------- Edge neural voice (free, consistent) ----------------
+    EDGE_PROSODY = {  # mood -> (rate, pitch) for the Edge voice
+        "story": ("+6%", "+0Hz"), "intro": ("+8%", "+2Hz"), "calm": ("+8%", "+0Hz"), "angry": ("+16%", "+4Hz"),
+        "serious": ("-6%", "-4Hz"), "hushed": ("-12%", "-8Hz"), "default": ("+8%", "+0Hz"),
+    }
+
+    def _edge(self, text, mood):
+        import asyncio
+        import edge_tts
+        voice = self.t.get("edge_voice", "hi-IN-MadhurNeural")
+        rate, pitch = self.EDGE_PROSODY.get(mood, self.EDGE_PROSODY["default"])
+
+        async def run():
+            data = b""
+            async for chunk in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).stream():
+                if chunk["type"] == "audio":
+                    data += chunk["data"]
+            return data
+
+        last = None
+        for _ in range(3):
+            try:
+                mp3 = asyncio.run(run())
+                if len(mp3) > 2000:
+                    import subprocess
+                    p = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "s16le", "-ar", "24000",
+                                        "-ac", "1", "-"], input=mp3, capture_output=True, check=True)
+                    self.last_engine = "edge"
+                    return np.frombuffer(p.stdout, dtype=np.int16), 24000
+            except Exception as e:  # network hiccup: try again
+                last = e
+        raise RuntimeError(f"Edge voice failed: {str(last)[:120]}")
+
     def say(self, text, path, pause=0.0, mood="default"):
         """Write text as speech to a wav file; returns the duration in seconds."""
         audio = None
-        if self.engine == "gemini" and not self.gemini_off:
+        if self.engine == "edge" and not self.edge_off:
+            try:
+                pcm, rate = self._edge(text, mood)
+                audio = _ffmpeg_audio(pcm, rate, "highpass=f=70,alimiter=limit=0.97")
+            except Exception as e:
+                print(f"   Edge voice unavailable ({str(e)[:160]}); trying Gemini, then the offline voice")
+                self.edge_off = True
+        if audio is None and self.engine in ("gemini", "edge") and not self.gemini_off:
             try:
                 pcm, rate = self._gemini(text, mood)
                 audio = _ffmpeg_audio(pcm, rate, "highpass=f=70,alimiter=limit=0.97")
@@ -227,6 +269,8 @@ class Speaker:
 def segment_mood(seg):
     if seg.get("kind") == "intro":
         return "intro"
+    if seg.get("section") == "horror":
+        return "hushed"  # horror stories: a low, hushed whisper-narration
     if seg.get("voice") == "story":
         return "story"  # case studies: warm, conversational storyteller
     if seg.get("tragedy"):
@@ -238,6 +282,8 @@ def synthesize_episode(episode, cfg, out_dir):
     """Voice every segment. All segments must come from the same voice: if Gemini switched speech model (or fell
     back to the offline voice) part-way, redo the whole episode with the last model that worked, then offline."""
     speaker = Speaker(cfg)
+    if episode.get("format") and cfg["tts"].get("long_engine"):
+        speaker.engine = cfg["tts"]["long_engine"]  # long videos: one consistent voice, no daily quota
     audio_dir = Path(out_dir) / "audio"
     audio_dir.mkdir(exist_ok=True)
     for attempt in range(3):
@@ -252,10 +298,13 @@ def synthesize_episode(episode, cfg, out_dir):
             break
         print(f"   voices got mixed ({', '.join(dict.fromkeys(used))}): redoing the episode in one voice")
         last = used[-1]
-        if last.startswith("gemini:") and not speaker.pinned:
+        if last == "edge":
+            speaker.gemini_off = True  # edge worked last: stay on it (a failure falls through to the offline voice)
+        elif last.startswith("gemini:") and not speaker.pinned:
             speaker.pinned = last.split(":", 1)[1]
         else:
             speaker.gemini_off = True
+            speaker.edge_off = True
     return episode
 
 

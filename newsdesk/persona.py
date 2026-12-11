@@ -45,6 +45,8 @@ PERSONAS = {
             "intro": "Style: a TV anchor opening his show after three coffees. Delivery: big, loud, "
                      "chaotic high-energy welcome.",
             "default": "Style: a lively Indian TV news anchor. Delivery: natural rhythm.",
+            "hushed": "Style: a hushed, low, tense storyteller narrating a ghost story in the dark. Delivery: slow, "
+                      "quiet and menacing, long pauses before scary reveals, never shouting.",
             "story": "Style: a warm, engaging Hindi business storyteller, like a popular finance YouTuber talking to a "
                      "friend. Delivery: conversational and natural, curious rising tone on hooks, clear emphasis on "
                      "numbers and punchlines, short pauses before reveals; never shouting, never robotic.",

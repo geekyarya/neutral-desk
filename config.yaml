@@ -57,6 +57,8 @@ llm:
 # hi_IN-priyamvada-medium (female). English: en/en_US/ryan/medium/en_US-ryan-medium
 tts:
   engine: "piper"            # default engine; a persona can choose "gemini" (expressive, uses GEMINI_API_KEY)
+  long_engine: "edge"        # long videos use the free Edge neural voice (consistent, no daily quota)
+  edge_voice: "hi-IN-MadhurNeural"   # or hi-IN-SwaraNeural (female)
   gemini_models: ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
                   "gemini-2.5-pro-preview-tts"]  # tried in order, plus any others the key can use
   voice: "hi/hi_IN/rohan/medium/hi_IN-rohan-medium"
