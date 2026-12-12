@@ -99,7 +99,7 @@ def stage_video(cfg, d, ep):
         if scenes and have / len(scenes) < 0.5:  # quality gate: a mostly blank video is worse than no video
             sys.exit(f"Quality gate: only {have}/{len(scenes)} scenes have pictures; not making this video today.")
         save(ep, d)
-    if ep.get("format") in ("business", "scam", "horror"):
+    if ep.get("format") in ("business", "scam", "explainer", "horror"):
         from newsdesk.longform import render_special
         out = render_special(ep, cfg, d)
     else:

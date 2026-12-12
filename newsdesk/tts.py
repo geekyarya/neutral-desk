@@ -222,8 +222,10 @@ class Speaker:
                     data += chunk["data"]
             return data
 
+        import time
         last = None
-        for _ in range(3):
+        for attempt in range(5):
+            time.sleep(1.2 if attempt == 0 else 3 * attempt + 2)  # the free service throttles rapid requests
             try:
                 mp3 = asyncio.run(run())
                 if len(mp3) > 2000:
@@ -244,8 +246,10 @@ class Speaker:
                 pcm, rate = self._edge(text, mood)
                 audio = _ffmpeg_audio(pcm, rate, "highpass=f=70,alimiter=limit=0.97")
             except Exception as e:
-                print(f"   Edge voice unavailable ({str(e)[:160]}); trying Gemini, then the offline voice")
-                self.edge_off = True
+                self.edge_fails = getattr(self, "edge_fails", 0) + 1
+                print(f"   Edge voice failed for this segment ({str(e)[:120]}); trying Gemini for it")
+                if self.edge_fails >= 3:  # one hiccup must not switch the whole video's voice
+                    self.edge_off = True
         if audio is None and self.engine in ("gemini", "edge") and not self.gemini_off:
             try:
                 pcm, rate = self._gemini(text, mood)
