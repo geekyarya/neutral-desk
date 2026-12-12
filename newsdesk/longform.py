@@ -386,6 +386,21 @@ def render_special(ep, cfg, out_dir):
             cap_cache[key] = layer
         return cap_cache[key]
 
+    intro_cache = {}
+
+    def intro_layer(title):
+        if "l" not in intro_cache:
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 120))
+            d = ImageDraw.Draw(layer)
+            big = Font(s(62), True)
+            lines = wrap(d, title.split("|")[0].strip(), big, W - s(160), 3)
+            y = (H - len(lines) * s(80)) // 2 - s(30)
+            for line in lines:
+                big.draw(d, ((W - big.length(d, line)) / 2, y), line, (255, 255, 255), 6, (0, 0, 0))
+                y += s(80)
+            intro_cache["l"] = layer
+        return intro_cache["l"]
+
     punch_cache = {}
 
     def punch_layer(k, j):
@@ -417,6 +432,9 @@ def render_special(ep, cfg, out_dir):
             j = min(int(tl / slot), len(imgs) - 1)
             p = (tl - j * slot) / slot
         base = _kenburns(imgs[j][0], p, W, H, j % 2 == 1).convert("RGBA")
+        if bd is not None and p > 0.92 and j + 1 < len(imgs):  # smooth dissolve into the next scene
+            nxt = _kenburns(imgs[j + 1][0], 0.0, W, H, (j + 1) % 2 == 1).convert("RGBA")
+            base = Image.blend(base, nxt, (p - 0.92) / 0.08)
         if sg["kind"] != "story" and not horror:  # intro/outro: darker title card look
             base = Image.blend(base, Image.new("RGBA", (W, H), (8, 14, 30, 255)), 0.55)
         base.alpha_composite(shade)
@@ -432,6 +450,8 @@ def render_special(ep, cfg, out_dir):
                     base.alpha_composite(Image.new("RGBA", (W, H), (150, 0, 0, int(110 * strength * (1 - dt_ / 0.25)))))
             if dark:
                 base.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, dark)))
+        if sg["kind"] == "intro" and not horror:
+            base.alpha_composite(intro_layer(sg["headline"]))
         base.alpha_composite(top_layer(k))
         if bd is not None and segs[k]["scenes"][j].get("text") and (tl - bd[j] * dur) < 2.4:
             base.alpha_composite(punch_layer(k, j))
@@ -489,9 +509,9 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
         if sub:
             sf = Font(s(56), True)
             sw = sf.length(d, sub)
-            d.polygon([(s(40), y + s(8)), (s(70) + sw + s(40), y + s(8)), (s(40) + sw + s(40), y + s(88)),
-                       (s(10), y + s(88))], fill=(190, 20, 30))
-            sf.draw(d, (s(50), y + s(14)), sub, (255, 255, 255), 3, (0, 0, 0))
+            d.polygon([(s(40), y + s(26)), (s(70) + sw + s(40), y + s(26)), (s(40) + sw + s(40), y + s(106)),
+                       (s(10), y + s(106))], fill=(190, 20, 30))
+            sf.draw(d, (s(50), y + s(32)), sub, (255, 255, 255), 3, (0, 0, 0))
     else:
         img.alpha_composite(Image.fromarray(np.dstack([np.zeros((H, W, 3), np.uint8),
                                                        np.full((H, W), 120, np.uint8)]), "RGBA"))
@@ -506,4 +526,13 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
         tw = tf.length(d, tag)
         d.rectangle([s(60), y + s(20), s(100) + tw, y + s(80)], fill=ACCENT if horror else (30, 150, 80))
         tf.draw(d, (s(80), y + s(26)), tag, WHITE)
-    img.convert("RGB").save(Path(out_dir) / "thumbnail.jpg", quality=92)
+    out = img.convert("RGB")
+    out = ImageEnhance.Contrast(ImageEnhance.Color(out).enhance(1.25)).enhance(1.1)  # punchier colours
+    out = out.filter(ImageFilter.UnsharpMask(radius=2, percent=70))
+    d = ImageDraw.Draw(out)
+    badge = Font(s(30), True)
+    name = cfg["channel"]["name"].upper()
+    bw = badge.length(d, name)
+    d.rounded_rectangle([W - bw - s(48), H - s(64), W - s(16), H - s(16)], radius=s(10), fill=(0, 0, 0))
+    badge.draw(d, (W - bw - s(32), H - s(58)), name, (255, 214, 40))
+    out.save(Path(out_dir) / "thumbnail.jpg", quality=93)

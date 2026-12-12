@@ -165,6 +165,9 @@ def render_reel(content, cfg, out_dir):
                 img = readers[k].read()
             else:
                 img = _kenburns(src, p, W, H, k % 2 == 1)
+                if p > 0.9 and k + 1 < len(items) and items[k + 1][0] == "img":  # soft dissolve to the next photo
+                    img = Image.blend(img.convert("RGB"), _kenburns(items[k + 1][1], 0.0, W, H, (k + 1) % 2 == 1),
+                                      (p - 0.9) / 0.1)
             img = img.convert("RGBA")
             img.alpha_composite(shade)
             img.alpha_composite(overlay)

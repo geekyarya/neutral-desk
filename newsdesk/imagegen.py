@@ -80,7 +80,7 @@ def stock_photo(query, path_stem):
     from .media import commons_photos, openverse_images
     folder = Path(path_stem).parent
     import re
-    got = openverse_images(query, folder, Path(path_stem).name, limit=1, min_hits=2)  # two query words must match
+    got = openverse_images(query, folder, Path(path_stem).name, limit=1, min_hits=2, min_width=1200)  # sharp photos only
     got = [g for g in got if not re.search(r"\b(pdf|letter|report|document|scan|page|audit|memo|form|sign)\b",
                                            g.get("title") or "", re.I)]  # no scanned paperwork
     if not got:

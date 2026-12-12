@@ -33,7 +33,7 @@ PERSONAS = {
     },
     "babbar": {
         "character": "lion",
-        "tts_engine": "gemini",
+        "tts_engine": "edge",
         "gemini_voice": "Fenrir",  # excitable male voice
         "tts_styles": {  # director's notes for the voice (these are never spoken)
             "angry": "Style: a frenzied prime-time TV news anchor, breathless and chaotic, dripping sarcasm. "

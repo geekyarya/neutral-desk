@@ -202,16 +202,18 @@ class Speaker:
         return np.concatenate(parts), sr
 
     # ---------------- Edge neural voice (free, consistent) ----------------
-    EDGE_PROSODY = {  # mood -> (rate, pitch) for the Edge voice
-        "story": ("+6%", "+0Hz"), "intro": ("+8%", "+2Hz"), "calm": ("+8%", "+0Hz"), "angry": ("+16%", "+4Hz"),
-        "serious": ("-6%", "-4Hz"), "hushed": ("-12%", "-8Hz"), "default": ("+8%", "+0Hz"),
+    EDGE_PROSODY = {  # mood -> (speed change on top of the base speed, pitch) for the Edge voice
+        "story": (0, "+0Hz"), "intro": (0, "+2Hz"), "calm": (0, "+0Hz"), "angry": (8, "+4Hz"),
+        "serious": (-12, "-4Hz"), "hushed": (-25, "-8Hz"), "default": (0, "+0Hz"),
     }
 
     def _edge(self, text, mood):
         import asyncio
         import edge_tts
         voice = self.t.get("edge_voice", "hi-IN-MadhurNeural")
-        rate, pitch = self.EDGE_PROSODY.get(mood, self.EDGE_PROSODY["default"])
+        delta, pitch = self.EDGE_PROSODY.get(mood, self.EDGE_PROSODY["default"])
+        base = int(str(self.t.get("edge_rate", "+50%")).strip("%+") or 0)  # +50% = 1.5x speed
+        rate = f"{base + delta:+d}%"
 
         async def run():
             data = b""

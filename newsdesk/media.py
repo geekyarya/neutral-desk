@@ -125,7 +125,7 @@ def commons_photos(query, out_dir, prefix, limit=1):
     return found
 
 
-def openverse_images(query, out_dir, prefix, limit=1, min_hits=1):
+def openverse_images(query, out_dir, prefix, limit=1, min_hits=1, min_width=800):
     """Creative Commons photos (Flickr and more) from Openverse that allow commercial use and adaptation."""
     out_dir = Path(out_dir)
     found = []
@@ -138,7 +138,7 @@ def openverse_images(query, out_dir, prefix, limit=1, min_hits=1):
     for i, res in enumerate(results):
         if len(found) >= limit:
             break
-        if (res.get("width") or 0) < 800:
+        if (res.get("width") or 0) < min_width:
             continue
         if not relevant(query, res.get("title"), " ".join(t.get("name", "") for t in res.get("tags") or []),
                         min_hits=min_hits):

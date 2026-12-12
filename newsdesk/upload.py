@@ -36,6 +36,16 @@ def build_metadata(episode, cfg):
                                      if sc.get("credit")))
         if episode.get("thumb_credit"):
             credits.append(episode["thumb_credit"])
+        if all("duration" in sg for sg in episode["segments"]) and "0:00" not in desc:  # YouTube chapters
+            t, rows = 0.0, []
+            for sg in episode["segments"]:
+                label = "Intro" if sg["kind"] == "intro" else "Outro" if sg["kind"] == "outro" else sg["headline"]
+                rows.append(f"{int(t // 60)}:{int(t % 60):02d} {label}")
+                t += sg["duration"]
+            if "अध्याय:" in desc:
+                head, _, rest = desc.partition("अध्याय:")
+                tail = rest.split("\n\n", 1)[1] if "\n\n" in rest else ""
+                desc = head + "Chapters:\n" + "\n".join(rows) + "\n\n" + tail
         if credits and "Photos:" not in desc:
             desc = desc.replace("\n\n#", "\n\nPhotos: " + "; ".join(dict.fromkeys(credits))[:1200] + "\n\n#", 1)
         return {"title": episode["title"], "description": desc[:4900]}

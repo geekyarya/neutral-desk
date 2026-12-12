@@ -93,6 +93,11 @@ def stage_video(cfg, d, ep):
         from newsdesk.imagegen import generate_scenes
         print("Finding photos / illustrations for the scenes (all free)...")
         ep = generate_scenes(ep, d, photos_first=(cfg.get("special") or {}).get("visuals", "photos") == "photos")
+        scenes = [sc for sg in ep["segments"] for sc in sg.get("scenes") or []]
+        have = sum(1 for sc in scenes if sc.get("path"))
+        print(f"   picture coverage: {have}/{len(scenes)} scenes")
+        if scenes and have / len(scenes) < 0.5:  # quality gate: a mostly blank video is worse than no video
+            sys.exit(f"Quality gate: only {have}/{len(scenes)} scenes have pictures; not making this video today.")
         save(ep, d)
     if ep.get("format") in ("business", "scam", "horror"):
         from newsdesk.longform import render_special
