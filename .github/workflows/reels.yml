@@ -73,22 +73,6 @@ jobs:
           gh release create "$TAG" "$FILE" --prerelease --title "Reel ${REEL_ID}" \
             --notes "Automated Reel. <!--urls:${URLS}-->"
           echo "VIDEO_URL=https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${TAG}.mp4" >> "$GITHUB_ENV"
-      - name: Post to Instagram
-        if: env.REEL_ID != '' && env.HAS_IG == 'true' && (github.event_name == 'schedule' || inputs.publish)
-        env:
-          IG_TOKEN: ${{ secrets.IG_TOKEN }}
-        run: python run.py reel-publish --reel "$REEL_ID" --video-url "$VIDEO_URL"
-      - name: Un-host the video if Instagram failed (so the slot can be retried)
-        if: failure() && env.REEL_ID != '' && env.VIDEO_URL != ''
-        continue-on-error: true
-        run: gh release delete "reel-${REEL_ID}-${GITHUB_RUN_ID}" --cleanup-tag --yes
-      - name: Post to Facebook Page
-        if: env.REEL_ID != '' && env.HAS_FB == 'true' && (github.event_name == 'schedule' || inputs.publish)
-        continue-on-error: true   # Facebook trouble must not block anything else
-        env:
-          FB_TOKEN: ${{ secrets.FB_TOKEN }}
-          IG_TOKEN: ${{ secrets.IG_TOKEN }}
-        run: python run.py reel-publish --to facebook --reel "$REEL_ID" --video-url "$VIDEO_URL"
       - name: Post to YouTube as a Short (flagged slots only)
         if: env.REEL_ID != '' && env.REEL_YT == 'true' && env.HAS_YT == 'true' && (github.event_name == 'schedule' || inputs.publish)
         continue-on-error: true   # YouTube trouble (e.g. its daily limit) must not block anything else
@@ -97,6 +81,25 @@ jobs:
         run: |
           echo "$YT_TOKEN" > token.json
           python run.py reel-youtube --reel "$REEL_ID"
+      - name: Post to Instagram
+        id: ig
+        if: env.REEL_ID != '' && env.HAS_IG == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        continue-on-error: true   # an Instagram problem must not stop YouTube or Facebook
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: python run.py reel-publish --reel "$REEL_ID" --video-url "$VIDEO_URL"
+      - name: Post to Facebook Page
+        id: fb
+        if: env.REEL_ID != '' && env.HAS_FB == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        continue-on-error: true   # Facebook trouble must not block anything else
+        env:
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: python run.py reel-publish --to facebook --reel "$REEL_ID" --video-url "$VIDEO_URL"
+      - name: Un-host the video if nothing was posted (so the slot can be retried)
+        if: steps.ig.outcome == 'failure' && steps.fb.outcome != 'success' && env.REEL_ID != '' && env.VIDEO_URL != ''
+        continue-on-error: true
+        run: gh release delete "reel-${REEL_ID}-${GITHUB_RUN_ID}" --cleanup-tag --yes
       - name: Renew the Instagram token
         if: env.HAS_IG == 'true'
         continue-on-error: true
@@ -124,3 +127,8 @@ jobs:
             output/reels/*/reel.mp4
             output/reels/*/caption.txt
           retention-days: 3
+      - name: Fail the run if Instagram failed (after everything else was tried)
+        if: steps.ig.outcome == 'failure'
+        run: |
+          echo "::error::Instagram posting failed; YouTube and Facebook were still attempted."
+          exit 1
