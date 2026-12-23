@@ -161,6 +161,56 @@ def openverse_images(query, out_dir, prefix, limit=1, min_hits=1, min_width=800)
     return found
 
 
+_pix_used = set()
+
+
+def pixabay_video(query, out_dir, prefix, min_hits=1):
+    """Real stock footage from Pixabay (free API key in PIXABAY_KEY; free for commercial use, credit optional).
+    Returns {path, credit, title} or None. The same clip is never used twice in one run."""
+    key = os.environ.get("PIXABAY_KEY")
+    if not key or not query:
+        return None
+    try:
+        r = requests.get("https://pixabay.com/api/videos/", timeout=30, params={
+            "key": key, "q": query[:100], "video_type": "film", "per_page": 15, "safesearch": "true"})
+        if not r.ok:
+            print(f"   (Pixabay: HTTP {r.status_code} for '{query}')")
+            return None
+        hits = r.json().get("hits", [])
+    except (requests.RequestException, ValueError) as e:
+        print(f"   (Pixabay search failed: {e})")
+        return None
+    for h in hits:
+        if h.get("id") in _pix_used or not relevant(query, h.get("tags", ""), min_hits=min_hits):
+            continue
+        vids = h.get("videos") or {}
+        pick = next((vids[k] for k in ("small", "medium", "tiny") if (vids.get(k) or {}).get("url")
+                     and vids[k].get("width", 0) >= 900 and vids[k].get("size", 0) < 60_000_000), None)
+        if not pick:
+            continue
+        try:
+            data = requests.get(pick["url"], timeout=120)
+            data.raise_for_status()
+        except requests.RequestException:
+            continue
+        path = Path(out_dir) / f"{prefix}-pix.mp4"
+        path.write_bytes(data.content)
+        _pix_used.add(h.get("id"))
+        return {"path": str(path), "credit": f"Pixabay, {h.get('user', 'unknown')}", "title": h.get("tags", "")}
+    return None
+
+
+def video_still(video_path, out_path):
+    """First usable frame of a clip as a JPEG (the fallback picture and the crossfade target)."""
+    import subprocess
+    try:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "0.5", "-i", str(video_path), "-frames:v", "1",
+                        str(out_path)], check=True, timeout=60)
+        return str(out_path)
+    except (subprocess.SubprocessError, OSError):
+        return None
+
+
 def commons_video(query, out_dir, prefix, seconds=10):
     """A freely licensed video clip from Wikimedia Commons, trimmed and resized for the bulletin (no audio)."""
     import subprocess

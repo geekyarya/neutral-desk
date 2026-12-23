@@ -106,6 +106,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           EPISODE_FORMAT: ${{ inputs.video_type }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
         run: |
           python run.py all
           echo "EPISODE_DATE=$(ls output | sort | tail -1)" >> "$GITHUB_ENV"

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 from . import anchor as anchor_mod
 from .persona import persona
 from .reel_render import caption_chunks
-from .render import ACCENT, AMBER, WHITE, Layout, _concat_audio, _cover, _kenburns, _pip_sprites, encode
+from .render import ACCENT, AMBER, WHITE, Layout, _VideoReader, _concat_audio, _cover, _kenburns, _pip_sprites, encode
 from .text import Font, wrap
 
 FOG_SPEED = 0.35
@@ -269,6 +269,7 @@ def render_special(ep, cfg, out_dir):
 
     # visuals per segment: list of (image) already cropped for Ken Burns
     visual, bounds, hl_words = {}, {}, {}
+    scene_video, readers = {}, {}
     thumb_src = None
     if ep.get("thumb_path") and (out_dir / ep["thumb_path"]).exists():
         try:
@@ -297,6 +298,8 @@ def render_special(ep, cfg, out_dir):
                 if img is None:
                     img = photos[j % len(photos)] if photos else title_card(sc.get("text") or sg["headline"])
                 imgs.append((img, sc.get("credit")))
+                if sc.get("video") and (out_dir / sc["video"]).exists():
+                    scene_video[(k, j)] = str(out_dir / sc["video"])
             visual[k] = imgs
             continue
         if thumb_src is not None and sg["kind"] == "intro" and not horror:
@@ -431,8 +434,17 @@ def render_special(ep, cfg, out_dir):
             slot = dur / len(imgs)
             j = min(int(tl / slot), len(imgs) - 1)
             p = (tl - j * slot) / slot
-        base = _kenburns(imgs[j][0], p, W, H, j % 2 == 1).convert("RGBA")
-        if bd is not None and p > 0.92 and j + 1 < len(imgs):  # smooth dissolve into the next scene
+        vp = scene_video.get((k, j))
+        if vp:  # real footage: play the clip (it loops if the scene is longer)
+            if (k, j) not in readers:
+                for rd in readers.values():
+                    rd.close()
+                readers.clear()
+                readers[(k, j)] = _VideoReader(vp, W, H, fps)
+            base = readers[(k, j)].read().convert("RGBA")
+        else:
+            base = _kenburns(imgs[j][0], p, W, H, j % 2 == 1).convert("RGBA")
+        if bd is not None and not vp and p > 0.92 and j + 1 < len(imgs):  # smooth dissolve into the next scene
             nxt = _kenburns(imgs[j + 1][0], 0.0, W, H, (j + 1) % 2 == 1).convert("RGBA")
             base = Image.blend(base, nxt, (p - 0.92) / 0.08)
         if sg["kind"] != "story" and not horror:  # intro/outro: darker title card look

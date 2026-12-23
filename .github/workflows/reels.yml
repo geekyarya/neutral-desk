@@ -60,6 +60,7 @@ jobs:
       - name: Make the Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SKIP_IF_DONE: ${{ github.event_name == 'schedule' || inputs.guard }}
         run: python run.py reel ${{ inputs.slot != '' && format('--slot {0}', inputs.slot) || '' }}

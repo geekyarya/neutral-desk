@@ -142,7 +142,7 @@ def _finish(res, cfg):
 
 def _media_for(res, out_dir, prefix):
     """News photos (Wikipedia + Openverse) and, if one exists, a free video clip, for a Reel."""
-    from .media import commons_photos, commons_video, openverse_images, topic_images
+    from .media import commons_photos, commons_video, openverse_images, pixabay_video, topic_images
     folder = Path(out_dir)
     names = res.get("visuals") or []
     imgs = topic_images(names, folder, prefix, limit=2)
@@ -156,10 +156,15 @@ def _media_for(res, out_dir, prefix):
             break
         imgs += openverse_images(q, folder, f"{prefix}-{len(imgs)}")
     video = None
-    for q in (res.get("image_queries") or [])[:2]:
-        video = commons_video(q, folder, prefix, seconds=8)
+    for q in (res.get("image_queries") or [])[:2] + (res.get("visuals") or [])[:1]:
+        video = pixabay_video(q, folder, prefix, min_hits=1)  # real stock footage first
         if video:
             break
+    if not video:
+        for q in (res.get("image_queries") or [])[:2]:
+            video = commons_video(q, folder, prefix, seconds=8)
+            if video:
+                break
     from .media import dedupe
     media = [{"type": "video", "path": video["path"], "credit": video["credit"]}] if video else []
     media += [{"type": "img", "path": m["path"], "credit": m["credit"]} for m in dedupe(imgs)]

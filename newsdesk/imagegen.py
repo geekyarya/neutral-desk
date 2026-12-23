@@ -95,9 +95,20 @@ def generate_scenes(ep, out_dir, workers=1, photos_first=True):
     out_dir = Path(out_dir)
     folder = out_dir / "scenes"
     folder.mkdir(exist_ok=True)
-    jobs, stock_n = [], 0
+    from .media import pixabay_video, video_still
+    jobs, stock_n, clips = [], 0, 0
     for seg in ep["segments"]:
         for j, sc in enumerate(seg.get("scenes") or []):
+            if sc.get("photo") and os.environ.get("PIXABAY_KEY"):  # real footage first (needs a free Pixabay key)
+                clip = pixabay_video(sc["photo"], folder, f"{seg['id']}-{j:02d}", min_hits=1)
+                if clip:
+                    still = video_still(clip["path"], folder / f"{seg['id']}-{j:02d}-still.jpg")
+                    if still:
+                        sc["video"] = str(Path(clip["path"]).relative_to(out_dir))
+                        sc["path"] = str(Path(still).relative_to(out_dir))
+                        sc["credit"] = clip["credit"]
+                        clips += 1
+                        continue
             if photos_first and sc.get("photo"):  # real photos first: they match the topic and look like the reference
                 path, credit = stock_photo(sc["photo"], folder / f"{seg['id']}-{j:02d}-p")
                 if path:
@@ -113,7 +124,7 @@ def generate_scenes(ep, out_dir, workers=1, photos_first=True):
             stock_n += 1
     if ep.get("thumb_image") and not ep.get("thumb_path"):
         jobs.append((ep, folder / "thumb.jpg", 3))
-    print(f"   stock photos: {stock_n} found")
+    print(f"   stock footage clips: {clips}; stock photos: {stock_n}")
 
     def run(job):
         target, path, seed = job
