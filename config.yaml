@@ -81,6 +81,12 @@ video:
   music: true           # soft original music bed under the voice + transition whooshes
   music_volume: 0.12
 
+# Social posting switches (YouTube always posts). Paused while Meta has restricted the business that owns the Page
+# and the Instagram account; set both to true again once the restriction review is done.
+social:
+  instagram: false
+  facebook: false
+
 youtube:
   privacy: "public"          # publish immediately (use "private" to review before publishing)
   category_id: "25"          # News & Politics

@@ -84,14 +84,14 @@ jobs:
           python run.py reel-youtube --reel "$REEL_ID"
       - name: Post to Instagram
         id: ig
-        if: env.REEL_ID != '' && env.HAS_IG == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        if: env.REEL_ID != '' && env.REEL_IG == 'true' && env.HAS_IG == 'true' && (github.event_name == 'schedule' || inputs.publish)
         continue-on-error: true   # an Instagram problem must not stop YouTube or Facebook
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
         run: python run.py reel-publish --reel "$REEL_ID" --video-url "$VIDEO_URL"
       - name: Post to Facebook Page
         id: fb
-        if: env.REEL_ID != '' && env.HAS_FB == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        if: env.REEL_ID != '' && env.REEL_FB == 'true' && env.HAS_FB == 'true' && (github.event_name == 'schedule' || inputs.publish)
         continue-on-error: true   # Facebook trouble must not block anything else
         env:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}

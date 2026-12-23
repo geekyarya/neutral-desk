@@ -167,7 +167,10 @@ def stage_reel(cfg, a):
     (d / "caption.txt").write_text(caption_text(content, cfg), encoding="utf-8")
     if os.environ.get("GITHUB_ENV"):
         with open(os.environ["GITHUB_ENV"], "a") as env:
-            env.write(f"REEL_ID={reel_id}\nREEL_YT={'true' if slot.get('youtube') else 'false'}\n")
+            social = cfg.get("social") or {}
+            env.write(f"REEL_ID={reel_id}\nREEL_YT={'true' if slot.get('youtube') else 'false'}\n"
+                      f"REEL_IG={'true' if social.get('instagram', True) else 'false'}\n"
+                      f"REEL_FB={'true' if social.get('facebook', True) else 'false'}\n")
     print(f"Reel ready: {d / 'reel.mp4'}")
 
 
