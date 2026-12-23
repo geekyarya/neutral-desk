@@ -203,40 +203,90 @@ class Speaker:
 
     # ---------------- Edge neural voice (free, consistent) ----------------
     EDGE_PROSODY = {  # mood -> (speed change on top of the base speed, pitch) for the Edge voice
-        "story": (0, "+0Hz"), "intro": (0, "+2Hz"), "calm": (0, "+0Hz"), "angry": (8, "+4Hz"),
-        "serious": (-12, "-4Hz"), "hushed": (-25, "-8Hz"), "default": (0, "+0Hz"),
+        "story": (0, 0), "intro": (0, 2), "calm": (0, 0), "angry": (8, 4), "upbeat": (5, 2), "somber": (-8, -2),
+        "serious": (-12, -4), "hushed": (-25, -8), "default": (0, 0),
     }
+    REVEAL = ("लेकिन", "मगर", "पर ", "तभी", "अचानक", "आखिर", "सच ये है", "असल में", "हालांकि")
+    GRIM = ("मौत", "मृत", "हादसा", "निधन", "शहीद", "हिंसा", "लाश", "भूकंप", "बाढ़", "हमला", "घायल")
+    HYPE = ("रिकॉर्ड", "शानदार", "जीत", "बंपर", "धमाका", "कमाल", "ऐतिहासिक", "जबरदस्त", "छा गए", "सबसे बड़ा")
 
-    def _edge(self, text, mood):
+    def prosody_plan(self, text, mood):
+        """Split a script into chunks, each with its own speed/pitch/volume and a pause after it, so the voice
+        follows the content: hook slower, questions lifted, numbers clear, grim words low and slow, hype words
+        brighter, reveals slowed, and a settled last line."""
+        import re
+        sents = [x.strip() for x in re.split(r"(?<=[।.!?])\s+", text.strip()) if x.strip()]
+        base_delta, base_pitch = self.EDGE_PROSODY.get(mood, self.EDGE_PROSODY["default"])
+        solemn = mood in ("serious", "hushed", "somber")
+        plan = []
+        for i, sent in enumerate(sents):
+            dr, dp, dv, pause = base_delta, base_pitch, 0, 0.12
+            if sent.endswith("?"):
+                dp += 4; dr -= 3; pause = 0.22
+            if sent.endswith("!") and not solemn:
+                dr += 6; dp += 3; dv += 8
+            if re.search(r"\d|₹|%", sent):
+                dr -= 8  # numbers: slower and clearer
+            if any(w in sent for w in self.GRIM):
+                dr -= 14; dp -= 4; dv -= 5; pause = 0.35
+            elif any(w in sent for w in self.HYPE) and not solemn:
+                dr += 5; dp += 2; dv += 5
+            if any(sent.startswith(w) or (" " + w) in sent[:14] for w in self.REVEAL):
+                dr -= 6
+                if plan:
+                    plan[-1]["pause"] = max(plan[-1]["pause"], 0.28)  # a beat before the turn
+            if i == 0:
+                dr -= 4; dp += 1  # the hook
+            if i == len(sents) - 1 and len(sents) > 2:
+                dr -= 6; dp -= 2; pause = 0.3  # the landing line
+            plan.append({"text": sent, "dr": max(-30, min(15, dr)), "dp": max(-9, min(6, dp)),
+                         "dv": max(-10, min(10, dv)), "pause": pause})
+        merged = []  # fewer requests: neighbours with the same delivery are voiced together
+        for item in plan:
+            if merged and all(merged[-1][k] == item[k] for k in ("dr", "dp", "dv")) and merged[-1]["pause"] <= 0.15:
+                merged[-1]["text"] += " " + item["text"]
+                merged[-1]["pause"] = item["pause"]
+            else:
+                merged.append(dict(item))
+        return merged
+
+    def _edge_chunk(self, text, rate, pitch, volume):
         import asyncio
+        import subprocess
+        import time
+
         import edge_tts
         voice = self.t.get("edge_voice", "hi-IN-MadhurNeural")
-        delta, pitch = self.EDGE_PROSODY.get(mood, self.EDGE_PROSODY["default"])
-        base = int(str(self.t.get("edge_rate", "+50%")).strip("%+") or 0)  # +50% = 1.5x speed
-        rate = f"{base + delta:+d}%"
 
         async def run():
             data = b""
-            async for chunk in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).stream():
+            async for chunk in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume).stream():
                 if chunk["type"] == "audio":
                     data += chunk["data"]
             return data
 
-        import time
         last = None
         for attempt in range(5):
-            time.sleep(1.2 if attempt == 0 else 3 * attempt + 2)  # the free service throttles rapid requests
+            time.sleep(0.8 if attempt == 0 else 3 * attempt + 2)  # the free service throttles rapid requests
             try:
                 mp3 = asyncio.run(run())
-                if len(mp3) > 2000:
-                    import subprocess
+                if len(mp3) > 1000:
                     p = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "-", "-f", "s16le", "-ar", "24000",
                                         "-ac", "1", "-"], input=mp3, capture_output=True, check=True)
-                    self.last_engine = "edge"
-                    return np.frombuffer(p.stdout, dtype=np.int16), 24000
+                    return np.frombuffer(p.stdout, dtype=np.int16)
             except Exception as e:  # network hiccup: try again
                 last = e
         raise RuntimeError(f"Edge voice failed: {str(last)[:120]}")
+
+    def _edge(self, text, mood):
+        base = int(str(self.t.get("edge_rate", "+50%")).strip("%+") or 0)  # +50% = 1.5x speed
+        parts = []
+        for item in self.prosody_plan(text, mood):
+            audio = self._edge_chunk(item["text"], f"{base + item['dr']:+d}%", f"{item['dp']:+d}Hz",
+                                     f"{item['dv']:+d}%")
+            parts += [audio, np.zeros(int(24000 * item["pause"]), np.int16)]
+        self.last_engine = "edge"
+        return np.concatenate(parts), 24000
 
     def say(self, text, path, pause=0.0, mood="default"):
         """Write text as speech to a wav file; returns the duration in seconds."""
@@ -281,7 +331,9 @@ def segment_mood(seg):
         return "story"  # case studies: warm, conversational storyteller
     if seg.get("tragedy"):
         return "serious"  # deaths, disasters, violence: calm and respectful, no jokes
-    return "angry" if seg.get("angry") else "calm"
+    if seg.get("angry"):
+        return "angry"
+    return {"good": "upbeat", "bad": "somber"}.get(seg.get("mood"), "calm")  # follows the editor's read of the news
 
 
 def synthesize_episode(episode, cfg, out_dir):
