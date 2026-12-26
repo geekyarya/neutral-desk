@@ -11,8 +11,8 @@ from .strings import date_text
 
 WIKI = "https://en.wikipedia.org/w/api.php"
 UA = {"User-Agent": "ZeroMasalaBot/1.0 (https://geekyarya.github.io/neutral-desk/)"}
-SPECIAL = ("business", "scam", "explainer", "horror")
-LABEL = {"business": "केस स्टडी", "scam": "घोटाले की कहानी", "explainer": "रोचक जानकारी",
+SPECIAL = ("business", "scam", "explainer", "cricket", "horror")
+LABEL = {"business": "केस स्टडी", "scam": "घोटाले की कहानी", "explainer": "रोचक जानकारी", "cricket": "क्रिकेट न्यूज़",
          "horror": "काल्पनिक डरावनी कहानी"}
 SFX = ["wind", "creak", "heartbeat", "whisper", "knock", "footsteps", "bell", "silence"]
 SCENES = ["house", "forest", "corridor", "road", "well", "station", "room", "village"]
@@ -66,6 +66,18 @@ WIKIPEDIA TEXT:
 {text}
 """
 
+CRICKET_PROMPT = """You write a Hindi YouTube CRICKET NEWS ROUNDUP for the fact-first channel Only Masala.
+Below are recent cricket headlines, each with its outlet. Pick the 6 stories Indian fans care most about (India
+matches and series, India players, board and selection decisions, big debates), most important first; each story is
+one chapter. Use ONLY facts in the items: attribute them ("according to ..."), never invent scores, quotes,
+predictions or numbers, show both sides of any dispute, and never attack a player personally. {style}
+Return JSON with:
+""" + SCENE_KEYS + """
+
+ITEMS:
+{items}
+"""
+
 SCAM_PROMPT = """You write a Hindi YouTube long-form SCAM STORY for the fact-first channel Only Masala.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns violence,
 a child, a communal incident, or an accusation against someone that the text does not present as established
@@ -96,10 +108,21 @@ Return JSON with:
 """
 
 
+def focus_active(cfg, today=None):
+    """True while a time-boxed focus (e.g. cricket only for a week) is running."""
+    f = cfg.get("focus") or {}
+    if not f.get("topic") or not f.get("until"):
+        return False
+    today = today or dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+    return today < dt.date.fromisoformat(str(f["until"]))
+
+
 def pick_format(cfg, today=None):
     forced = os.environ.get("EPISODE_FORMAT", "").strip()
     if forced in SPECIAL or forced == "news":
         return forced
+    if focus_active(cfg, today) and cfg["focus"]["topic"] == "cricket":
+        return "cricket"
     seq = cfg.get("daily_formats") or ["news"]
     today = today or dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
     return seq[today.weekday() % len(seq)]
@@ -160,6 +183,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     name = cfg["channel"].get("spoken_name") or cfg["channel"]["name"]
     title = str(res.get("title") or "").strip()
     intro_txt = {
+        "cricket": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज की क्रिकेट की सबसे बड़ी खबरें, एक ही वीडियो में: {title}।",
         "explainer": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज का सवाल है: {title}। जवाब जानकर आप हैरान रह जाएंगे!",
         "business": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज की केस स्टडी है: {title}। "
                     "आखिर तक देखिएगा, क्योंकि आखिर में काम की सीख मिलेगी!",
@@ -175,13 +199,14 @@ def _episode(cfg, fmt, res, chapters, sources, today):
                 f"फॉलो कीजिए {name}।",
         "horror": f"तो दोस्तों, ये थी आज की काल्पनिक डरावनी कहानी। कैसी लगी, कमेंट में बताइए, और {name} को फॉलो कीजिए। "
                   "अब नींद आएगी या नहीं, ये आप जानिए!",
-        "explainer": "",
+        "explainer": "", "cricket": "",
     }[fmt]
-    scene_fmt = fmt in ("business", "scam", "explainer")
+    scene_fmt = fmt in ("business", "scam", "explainer", "cricket")
     if scene_fmt:
         hook = str(res.get("hook") or "").strip()
         intro_txt = hook or intro_txt
         outro_txt = {"business": f"तो ये थी आज की कहानी। पसंद आई हो तो वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
+                     "cricket": f"तो ये थी आज की क्रिकेट की बड़ी खबरें। वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
                      "explainer": f"तो ये थी आज की रोचक कहानी। अगर कुछ नया जाना हो तो वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
                      "scam": f"तो ये थी पूरी कहानी। सतर्क रहिए, और ये वीडियो उन्हें भी भेजिए जिन्हें इसकी ज़रूरत है। "
                              f"{name} को फॉलो कीजिए।"}[fmt]
@@ -206,7 +231,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
         segs.append(seg)
     segs.append({"id": "outro", "kind": "outro", "headline": name, "script": outro_txt})
     tag = LABEL[fmt]
-    yt_title = f"{title} | {'Case Study' if fmt == 'business' else 'Scam Story' if fmt == 'scam' else 'Explained' if fmt == 'explainer' else tag}" \
+    yt_title = f"{title} | {'Case Study' if fmt == 'business' else 'Scam Story' if fmt == 'scam' else 'Explained' if fmt == 'explainer' else 'Cricket News' if fmt == 'cricket' else tag}" \
         if scene_fmt else f"{title} | {tag}"
     if len(yt_title) > 100:
         yt_title = title[:90]
@@ -217,7 +242,8 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     else:
         lines += ["", "स्रोत:"] + [f"• {s['outlet']}: {s['url']}" for s in sources]
         lines += ["", "सारी जानकारी सार्वजनिक स्रोतों पर आधारित है; जहाँ बात साबित नहीं हुई, वहाँ उसे आरोप कहा गया है।"]
-    tags = {"business": "#casestudy #business #hindi #onlymasala", "explainer": "#explained #interesting #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
+    tags = {"business": "#casestudy #business #hindi #onlymasala", "explainer": "#explained #interesting #hindi #onlymasala",
+            "cricket": "#cricket #cricketnews #teamindia #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
             "horror": "#horrorstory #darawanikahani #hindi #onlymasala"}[fmt]
     credits = list(dict.fromkeys(sc["credit"] for seg in segs for sc in seg.get("scenes") or [] if sc.get("credit")))
     if credits:
@@ -251,6 +277,28 @@ def build_special(cfg, fmt, today=None):
         for c, raw in zip(chapters, res.get("chapters") or []):
             c.update(scene=raw.get("scene"), sfx=raw.get("sfx"), intensity=raw.get("intensity"))
         return _episode(cfg, fmt, res, chapters, [], today)
+    if fmt == "cricket":
+        from .cricket import FEEDS, _google_items, UA as CUA
+        import feedparser
+        items = _google_items(cfg["reels"].get("cricket_query", "cricket India when:2d"))
+        for name_, url in FEEDS:
+            try:
+                for e in feedparser.parse(requests.get(url, headers=CUA, timeout=30).content).entries[:12]:
+                    items.append((e.title + (": " + re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:200] if e.get("summary") else ""), name_, e.link))
+            except requests.RequestException:
+                pass
+        if len(items) < 5:
+            return None
+        text = "\n".join(f"[{n}] ({src}) {title}" for n, (title, src, _) in enumerate(items[:40]))
+        res = complete_json(cfg, CRICKET_PROMPT.format(items=text, style=style))
+        chapters = _clean_scene_chapters(res, cfg)
+        if len(chapters) < 4:
+            return None
+        outlets = list(dict.fromkeys(i[1] for i in items[:40]))
+        src = [{"outlet": o, "owner": o, "country": "", "title": "cricket headlines", "url": ""} for o in outlets]
+        ep = _episode(cfg, fmt, res, chapters, src, today)
+        ep["description"] = ep["description"].replace("• ", "• ", 1)
+        return ep
     pool = sp.get(f"{fmt}_topics") or []
     if not pool:
         return None

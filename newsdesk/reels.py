@@ -334,6 +334,9 @@ def make_supernatural(cfg, used_urls, out_dir=None):
 
 def make_reel_content(cfg, slot_no, out_dir, used_urls):
     kind = cfg["reels"]["slots"][slot_no]["type"]
+    from .special import focus_active
+    if focus_active(cfg) and cfg["focus"]["topic"] == "cricket":
+        kind = "cricket_news"  # time-boxed focus: only cricket news
     makers = {"news": lambda: make_news(cfg, used_urls, out_dir),
               "mystery": lambda: make_mystery(cfg, out_dir, slot_no),
               "supernatural": lambda: make_supernatural(cfg, used_urls, out_dir),

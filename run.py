@@ -37,7 +37,7 @@ def stage_script(cfg, d):
     from newsdesk.special import build_special, pick_format
     fmt = pick_format(cfg)
     if fmt != "news" or cfg.get("long_video_never_news"):
-        order = [fmt] + [f for f in ("business", "explainer", "scam") if f != fmt]
+        order = [fmt] + [f for f in ("cricket", "business", "explainer", "scam") if f != fmt]
         for f in order:  # never a news bulletin: if one format fails, try another
             print(f"Today's long video: {f}")
             try:
@@ -89,7 +89,7 @@ def stage_video(cfg, d, ep):
         print("Finding free photos for each story...")
         ep = add_story_images(ep, d, videos=not ep.get("format"))  # special videos: photos only, clips are rarely on-topic
         save(ep, d)
-    if ep.get("format") in ("business", "scam", "explainer"):
+    if ep.get("format") in ("business", "scam", "explainer", "cricket"):
         from newsdesk.imagegen import generate_scenes
         print("Finding photos / illustrations for the scenes (all free)...")
         ep = generate_scenes(ep, d, photos_first=(cfg.get("special") or {}).get("visuals", "photos") == "photos")
@@ -99,7 +99,7 @@ def stage_video(cfg, d, ep):
         if scenes and have / len(scenes) < 0.5:  # quality gate: a mostly blank video is worse than no video
             sys.exit(f"Quality gate: only {have}/{len(scenes)} scenes have pictures; not making this video today.")
         save(ep, d)
-    if ep.get("format") in ("business", "scam", "explainer", "horror"):
+    if ep.get("format") in ("business", "scam", "explainer", "cricket", "horror"):
         from newsdesk.longform import render_special
         out = render_special(ep, cfg, d)
     else:
