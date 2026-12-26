@@ -124,6 +124,25 @@ def generate_scenes(ep, out_dir, workers=1, photos_first=True):
             stock_n += 1
     if ep.get("thumb_image") and not ep.get("thumb_path"):
         jobs.append((ep, folder / "thumb.jpg", 3))
+    # scenes still without a picture: use the Wikipedia photos of the people/teams/places named in the chapter
+    # for every other scene (real photos beat generic illustrations); the rest get AI illustrations
+    from .media import dedupe, topic_images
+    for seg in ep["segments"]:
+        scenes = [sc for sc in seg.get("scenes") or [] if not sc.get("path")]
+        if not scenes or not seg.get("visuals"):
+            continue
+        try:
+            pics = dedupe([{"path": m["path"], "credit": m["credit"]} for m in
+                           topic_images(seg["visuals"], folder, f"{seg['id']}-wp", limit=3)])
+        except Exception as e:
+            print(f"   (chapter photos failed: {e})")
+            continue
+        for k, sc in enumerate(scenes):
+            if pics and k % 2 == 0:
+                pic = pics[(k // 2) % len(pics)]
+                sc["path"], sc["credit"] = str(Path(pic["path"]).relative_to(out_dir)), pic["credit"]
+                stock_n += 1
+    jobs = [j for j in jobs if not (j[0].get("path") if isinstance(j[0], dict) else None)]
     print(f"   stock footage clips: {clips}; stock photos: {stock_n}")
 
     def run(job):

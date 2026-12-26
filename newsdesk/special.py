@@ -166,6 +166,10 @@ def _clean_scene_chapters(res, cfg):
                 continue
             if wrong_language(sc, lang, ("line",)):
                 continue
+            latin = len(re.findall(r"[A-Za-z]", str(sc["line"])))
+            letters = latin + len(re.findall(r"[\u0900-\u097F]", str(sc["line"])))
+            if letters and latin / letters > 0.3:  # a line that slipped into English ("according to reports ...")
+                continue
             sc = _fix_spelling({**sc, "line": str(sc["line"]).strip()}, fixes)
             line = sc["line"]
             scenes.append({"line": line, "image": str(sc.get("image") or "")[:500],
@@ -240,7 +244,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     if fmt == "horror":
         lines += ["", "यह पूरी तरह काल्पनिक कहानी है। इसके सभी पात्र, स्थान और घटनाएँ काल्पनिक हैं।"]
     else:
-        lines += ["", "स्रोत:"] + [f"• {s['outlet']}: {s['url']}" for s in sources]
+        lines += ["", "स्रोत:"] + [(f"• {s['outlet']}: {s['url']}" if s.get("url") else f"• {s['outlet']}") for s in sources]
         lines += ["", "सारी जानकारी सार्वजनिक स्रोतों पर आधारित है; जहाँ बात साबित नहीं हुई, वहाँ उसे आरोप कहा गया है।"]
     tags = {"business": "#casestudy #business #hindi #onlymasala", "explainer": "#explained #interesting #hindi #onlymasala",
             "cricket": "#cricket #cricketnews #teamindia #hindi #onlymasala", "scam": "#scam #fraud #hindi #onlymasala",
