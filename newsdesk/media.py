@@ -200,6 +200,38 @@ def pixabay_video(query, out_dir, prefix, min_hits=1):
     return None
 
 
+def pixabay_photo(query, out_dir, prefix, min_hits=1, min_width=1000):
+    """A real photo from Pixabay (same free key as the footage). Returns {path, credit, title} or None."""
+    key = os.environ.get("PIXABAY_KEY")
+    if not key or not query:
+        return None
+    try:
+        r = requests.get("https://pixabay.com/api/", timeout=30, params={
+            "key": key, "q": query[:100], "image_type": "photo", "per_page": 15, "safesearch": "true",
+            "orientation": "horizontal", "min_width": min_width})
+        if not r.ok:
+            return None
+        hits = r.json().get("hits", [])
+    except (requests.RequestException, ValueError):
+        return None
+    for h in hits:
+        if ("p", h.get("id")) in _pix_used or not relevant(query, h.get("tags", ""), min_hits=min_hits):
+            continue
+        url = h.get("largeImageURL") or h.get("webformatURL")
+        if not url:
+            continue
+        try:
+            img = requests.get(url, timeout=60)
+            img.raise_for_status()
+        except requests.RequestException:
+            continue
+        path = Path(out_dir) / f"{prefix}-pxp.jpg"
+        path.write_bytes(img.content)
+        _pix_used.add(("p", h.get("id")))
+        return {"path": str(path), "credit": f"Pixabay, {h.get('user', 'unknown')}", "title": h.get("tags", "")}
+    return None
+
+
 def video_still(video_path, out_path):
     """First usable frame of a clip as a JPEG (the fallback picture and the crossfade target)."""
     import subprocess

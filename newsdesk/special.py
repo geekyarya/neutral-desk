@@ -34,7 +34,8 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
   "scenes": exactly 5 scenes, each {{"line": 1-2 spoken sentences in Hindi (Devanagari), 25 to 35 words, in a warm,
   conversational storyteller voice,
   "photo": a short English search phrase (2 to 5 words) for a real stock-style photo of what this line is about: a
-  product, brand, factory, city, vehicle or everyday scene; never a named person,
+  product, brand, factory, city, vehicle, stadium, team or everyday scene; for cricket or other sport stories use the
+  player's full name when the line is about that player; in every other kind of story never a named person,
   "image": a backup English prompt describing what to illustrate for this line: setting, action, mood, with GENERIC
   FICTIONAL characters (e.g. "a middle-aged businessman in a navy suit"); never a real named person's face, no text,
   "text": a punchy on-screen phrase of at most 4 words in Hinglish for key moments, otherwise "",

@@ -142,7 +142,7 @@ def _finish(res, cfg):
 
 def _media_for(res, out_dir, prefix):
     """News photos (Wikipedia + Openverse) and, if one exists, a free video clip, for a Reel."""
-    from .media import commons_photos, commons_video, openverse_images, pixabay_video, topic_images
+    from .media import commons_photos, commons_video, openverse_images, pixabay_photo, pixabay_video, topic_images
     folder = Path(out_dir)
     names = res.get("visuals") or []
     imgs = topic_images(names, folder, prefix, limit=2)
@@ -151,9 +151,13 @@ def _media_for(res, out_dir, prefix):
             break
         imgs += [{"path": m["path"], "credit": m["credit"], "title": m["title"]}
                  for m in commons_photos(name, folder, f"{prefix}-c{n}")]
-    for q in res.get("image_queries") or []:  # last resort: topical photos that mention the subject
+    for q in res.get("image_queries") or []:  # real stock photos (Pixabay), then topical ones that mention the subject
         if len(imgs) >= 3:
             break
+        pic = pixabay_photo(q, folder, f"{prefix}-pxb{len(imgs)}")
+        if pic:
+            imgs.append(pic)
+            continue
         imgs += openverse_images(q, folder, f"{prefix}-{len(imgs)}")
     video = None
     for q in (res.get("image_queries") or [])[:2] + (res.get("visuals") or [])[:1]:

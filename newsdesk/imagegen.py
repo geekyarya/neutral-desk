@@ -172,3 +172,81 @@ def generate_scenes(ep, out_dir, workers=1, photos_first=True):
             done += 1
     print(f"   illustrations: {done}/{len(jobs)} generated")
     return ep
+
+
+def real_scenes(ep, out_dir):
+    """Real pictures only (no AI illustrations): for every scene, Pixabay footage, Pixabay photo, Openverse,
+    Wikimedia Commons, then the Wikipedia photos of the people/teams/places named in the chapter, then any real
+    picture already found for this video (never the same one twice in a row). Scenes that still have nothing get a
+    clean title card."""
+    out_dir = Path(out_dir)
+    folder = out_dir / "scenes"
+    folder.mkdir(exist_ok=True)
+    import re
+
+    from .media import (commons_photos, dedupe, openverse_images, pixabay_photo, pixabay_video, topic_images,
+                        video_still)
+    key = os.environ.get("PIXABAY_KEY")
+    rel = lambda p: str(Path(p).relative_to(out_dir))
+    paperwork = re.compile(r"\b(pdf|letter|report|document|scan|page|audit|memo|form|sign)\b", re.I)
+    found, stats = [], {"clips": 0, "photos": 0, "reused": 0}
+
+    def find(query, stem):
+        """-> {"kind", "path", "credit", "video"?} or None"""
+        words = query.split()
+        for q, hits in ((query, 2 if len(words) > 2 else 1), (" ".join(words[:2]), 1) if len(words) > 2 else (None, 1)):
+            if not q:
+                continue
+            if key:
+                clip = pixabay_video(q, folder, stem, min_hits=hits)
+                if clip:
+                    still = video_still(clip["path"], folder / f"{stem}-still.jpg")
+                    if still:
+                        return {"path": still, "credit": clip["credit"], "video": clip["path"]}
+                pic = pixabay_photo(q, folder, stem, min_hits=hits)
+                if pic:
+                    return pic
+            got = [g for g in openverse_images(q, folder, stem + "-ov", limit=1, min_hits=hits, min_width=1200)
+                   if not paperwork.search(g.get("title") or "")]
+            if got:
+                return got[0]
+            got = commons_photos(q, folder, stem + "-cm", limit=1)
+            if got:
+                return got[0]
+        return None
+
+    for seg in ep["segments"]:
+        scenes = seg.get("scenes") or []
+        if not scenes:
+            continue
+        try:  # the people / teams / places named in this chapter, from Wikipedia
+            chapter = dedupe([{"path": m["path"], "credit": m["credit"]} for m in
+                              topic_images(seg.get("visuals") or [], folder, f"{seg['id']}-wp", limit=3)])
+        except Exception:
+            chapter = []
+        last = None
+        for j, sc in enumerate(scenes):
+            stem = f"{seg['id']}-{j:02d}"
+            hit = find(sc["photo"], stem) if sc.get("photo") else None
+            if hit:
+                stats["clips" if hit.get("video") else "photos"] += 1
+            else:  # fall back to real pictures we already have, avoiding an immediate repeat
+                pool = [c for c in chapter + found if c["path"] != last]
+                hit = pool[(j * 2) % len(pool)] if pool else None
+                if hit:
+                    stats["reused"] += 1
+            if hit:
+                sc["path"], sc["credit"] = rel(hit["path"]), hit.get("credit")
+                if hit.get("video"):
+                    sc["video"] = rel(hit["video"])
+                last = hit["path"]
+                if not hit.get("video") and hit not in found:
+                    found.append({"path": hit["path"], "credit": hit.get("credit")})
+    if ep.get("thumb_photo"):
+        hit = find(ep["thumb_photo"], "thumb")
+        if hit:
+            ep["thumb_path"], ep["thumb_credit"] = rel(hit["path"]), hit.get("credit")
+    if not ep.get("thumb_path") and found:
+        ep["thumb_path"], ep["thumb_credit"] = rel(found[0]["path"]), found[0].get("credit")
+    print(f"   real pictures: {stats['clips']} clips, {stats['photos']} photos, {stats['reused']} reused")
+    return ep

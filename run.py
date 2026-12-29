@@ -92,7 +92,12 @@ def stage_video(cfg, d, ep):
     if ep.get("format") in ("business", "scam", "explainer", "cricket"):
         from newsdesk.imagegen import generate_scenes
         print("Finding photos / illustrations for the scenes (all free)...")
-        ep = generate_scenes(ep, d, photos_first=(cfg.get("special") or {}).get("visuals", "photos") == "photos")
+        mode = (cfg.get("special") or {}).get("visuals", "real")
+        if mode == "real":  # real photos and footage only, no AI illustrations
+            from newsdesk.imagegen import real_scenes
+            ep = real_scenes(ep, d)
+        else:
+            ep = generate_scenes(ep, d, photos_first=(mode == "photos"))
         scenes = [sc for sg in ep["segments"] for sc in sg.get("scenes") or []]
         have = sum(1 for sc in scenes if sc.get("path"))
         print(f"   picture coverage: {have}/{len(scenes)} scenes")
