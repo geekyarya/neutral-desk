@@ -44,7 +44,7 @@ def free_image(filename, out_path):
     return str(out_path), f"{artist[:40] or 'Wikimedia Commons'}, {lic}"
 
 
-def topic_images(titles, out_dir, prefix, limit=3):
+def topic_images(titles, out_dir, prefix, limit=3, must_mention=None):
     """Lead photos of the given Wikipedia articles, e.g. ['ISRO', 'Sriharikota'] -> [{path, credit, title}]."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -53,9 +53,11 @@ def topic_images(titles, out_dir, prefix, limit=3):
         if len(found) >= limit:
             break
         try:
-            page = wiki_page(title, chars=200)
+            page = wiki_page(title, chars=300)
             if not page or not page.get("pageimage"):
                 continue
+            if must_mention and must_mention not in (page.get("extract") or "").lower():
+                continue  # e.g. "Abhishek Sharma" the actor, not the cricketer
             path, credit = free_image(page["pageimage"], out_dir / f"{prefix}-{i}")
         except (requests.RequestException, ValueError, KeyError) as e:
             print(f"   (no picture for {title}: {e})")

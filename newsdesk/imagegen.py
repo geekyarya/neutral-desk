@@ -220,8 +220,13 @@ def real_scenes(ep, out_dir):
         if not scenes:
             continue
         try:  # the people / teams / places named in this chapter, from Wikipedia
+            titles, must = list(seg.get("visuals") or []), None
+            if ep.get("format") == "cricket":  # pick the cricketer, not a namesake (actor, politician...)
+                must = "cricket"
+                titles = [x for t in titles for x in ([t] if "(" in t or re.search(
+                    r"team|cricket|stadium|ground|league|board|cup|trophy", t, re.I) else [f"{t} (cricketer)", t])]
             chapter = dedupe([{"path": m["path"], "credit": m["credit"]} for m in
-                              topic_images(seg.get("visuals") or [], folder, f"{seg['id']}-wp", limit=3)])
+                              topic_images(titles, folder, f"{seg['id']}-wp", limit=3, must_mention=must)])
         except Exception:
             chapter = []
         last = None

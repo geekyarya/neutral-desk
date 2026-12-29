@@ -30,8 +30,10 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
   fictional characters.
 - "chapters": exactly 6 chapters, each {{"title": short Hindi chapter title (max 35 characters),
   "music": "tense" | "upbeat" | "chill",
-  "visuals": 2-3 English Wikipedia article titles of the SPECIFIC companies, products or places in this chapter,
-  "scenes": exactly 5 scenes, each {{"line": 1-2 spoken sentences in Hindi (Devanagari), 25 to 35 words, in a warm,
+  "visuals": 2-3 English Wikipedia article titles of the SPECIFIC companies, products, places, teams or (for sport)
+  players in this chapter; for a cricketer give the Wikipedia title that identifies the cricketer, e.g.
+  "Abhishek Sharma (cricketer)",
+  "scenes": exactly 7 scenes, each {{"line": 1-3 spoken sentences in Hindi (Devanagari), 30 to 40 words, in a warm,
   conversational storyteller voice,
   "photo": a short English search phrase (2 to 5 words) for a real stock-style photo of what this line is about: a
   product, brand, factory, city, vehicle, stadium, team or everyday scene; for cricket or other sport stories use the
