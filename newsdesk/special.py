@@ -17,8 +17,10 @@ LABEL = {"business": "केस स्टडी", "scam": "घोटाले �
 SFX = ["wind", "creak", "heartbeat", "whisper", "knock", "footsteps", "bell", "silence"]
 SCENES = ["house", "forest", "corridor", "road", "well", "station", "room", "village"]
 
-SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) with a hook, in the style of
+SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 62 characters) with a curiosity gap, in the style of
   "Ather लो या Vida, पैसा तो Hero का ही बनेगा!" (Devanagari Hindi mixed with English brand names).
+- "title_options": 5 different title candidates (each at most 62 characters): use a question, a number, a
+  surprising contrast or a "secret / truth" angle, and put the most intriguing words first. Accurate, no false claims.
 - "hook": 2 short spoken sentences in Hindi that open the video with a curious question or surprising claim taken from
   the text (no greeting, no channel name).
 - "summary": 2 sentences in Hindi for the video description.
@@ -26,6 +28,8 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
   "आपकी नज़र में कौन सही है?"), never about private matters.
 - "thumb_text": 2 to 4 huge punchy words for the thumbnail's first line, in Hinglish (e.g. "BYD से भी बड़ा").
 - "thumb_sub": 3 to 5 words for the thumbnail's second line (e.g. "चीन की नई ऑटो ताकत").
+- "thumb_options": 3 alternatives, each {{"text": 2-4 huge words, "sub": 3-5 words}}, using a number, a contrast or
+  a question; the words must add to the title, not repeat it.
 - "thumb_photo": a short English search phrase for a real photo of the main subject (a product, brand, building or
   place; never a named person), e.g. "Chery SUV car showroom".
 - "thumb_image": an English prompt for a backup thumbnail illustration: one bold, symbolic scene with generic
@@ -188,8 +192,39 @@ def _clean_scene_chapters(res, cfg):
     return out
 
 
+def _score_title(t):
+    t = t.strip()
+    sc = 0
+    sc += 2 if ("?" in t or "？" in t) else 0
+    sc += 2 if re.search(r"\d", t) else 0
+    sc += 1 if 32 <= len(t) <= 62 else 0
+    sc += 1 if re.search(r"[A-Za-z]{3,}", t) and re.search(r"[\u0900-\u097F]", t) else 0  # Hinglish
+    sc += 1 if re.search(r"सच|राज़|राज|सीक्रेट|असली|क्यों|कैसे|Secret|Truth", t) else 0
+    sc -= 3 if len(t) > 70 else 0
+    return sc
+
+
+def pick_title_and_thumb(res):
+    """The strongest of the offered title candidates and thumbnail texts (curiosity, numbers, Hinglish, length)."""
+    cands = [str(x).strip() for x in (res.get("title_options") or []) if str(x).strip()]
+    if res.get("title"):
+        cands.append(str(res["title"]).strip())
+    if cands:
+        res["title"] = max(cands, key=_score_title)
+    opts = [o for o in (res.get("thumb_options") or []) if isinstance(o, dict) and o.get("text")]
+    if opts:
+        def tscore(o):
+            words = str(o["text"]).split()
+            return (2 if 2 <= len(words) <= 4 else 0) + (1 if re.search(r"\d|[A-Za-z]{3,}", o["text"]) else 0) \
+                - (2 if len(words) > 5 else 0)
+        best = max(opts, key=tscore)
+        res["thumb_text"], res["thumb_sub"] = str(best["text"]).strip(), str(best.get("sub") or "").strip()
+    return res
+
+
 def _episode(cfg, fmt, res, chapters, sources, today):
     name = cfg["channel"].get("spoken_name") or cfg["channel"]["name"]
+    res = pick_title_and_thumb(res)
     title = str(res.get("title") or "").strip()
     intro_txt = {
         "cricket": f"नमस्कार दोस्तों, मैं हूं बब्बर भाई, और ये है {name}! आज की क्रिकेट की सबसे बड़ी खबरें, एक ही वीडियो में: {title}।",

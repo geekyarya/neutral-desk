@@ -99,7 +99,19 @@ class QuotaExceeded(Exception):
     pass
 
 
-def upload_video(yt, cfg, path, meta, thumb=None):
+def next_slot(hhmm, now=None, min_minutes=25):
+    """Next time (UTC ISO string) it is hhmm in India, at least min_minutes ahead."""
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    now = (now or dt.datetime.now(ist)).astimezone(ist)
+    h, m = (int(x) for x in hhmm.split(":"))
+    t = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if t < now + dt.timedelta(minutes=min_minutes):
+        t += dt.timedelta(days=1)
+    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def upload_video(yt, cfg, path, meta, thumb=None, publish_at=None):
     from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
 
@@ -112,6 +124,10 @@ def upload_video(yt, cfg, path, meta, thumb=None):
                    "selfDeclaredMadeForKids": False,
                    "containsSyntheticMedia": True},  # YouTube's "altered or synthetic content" flag
     }
+    if publish_at:  # scheduled release: uploaded now, goes public at a steady time every day
+        body["status"]["privacyStatus"] = "private"
+        body["status"]["publishAt"] = publish_at
+        print(f"  scheduled to go public at {publish_at}")
     media = MediaFileUpload(str(path), chunksize=8 * 1024 * 1024, resumable=True)
     req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     resp = None
@@ -163,14 +179,21 @@ def upload(episode, cfg, out_dir, interactive=True):
     out_dir = Path(out_dir)
     yt = build("youtube", "v3", credentials=credentials(interactive))
     try:
+        sched = cfg["youtube"].get("schedule") or {}  # steady release times (India time), e.g. long: "19:00"
         if not episode.get("video_id"):
-            episode["video_id"] = upload_video(yt, cfg, out_dir / "episode.mp4", build_metadata(episode, cfg),
-                                               out_dir / "thumbnail.jpg")
+            episode["video_id"] = upload_video(
+                yt, cfg, out_dir / "episode.mp4", build_metadata(episode, cfg), out_dir / "thumbnail.jpg",
+                publish_at=next_slot(sched["long"]) if sched.get("long") and episode.get("format") else None)
         main_url = f"https://youtu.be/{episode['video_id']}"
+        times = list(sched.get("shorts") or [])
+        n = 0
         for seg in episode["segments"]:
             short = seg.get("short")
             if short and not short.get("video_id"):
-                short["video_id"] = upload_video(yt, cfg, out_dir / short["file"], short_metadata(seg, cfg, main_url))
+                at = next_slot(times[n % len(times)]) if times and episode.get("format") else None
+                n += 1
+                short["video_id"] = upload_video(yt, cfg, out_dir / short["file"], short_metadata(seg, cfg, main_url),
+                                                 publish_at=at)
     except QuotaExceeded as e:
         print(f"YouTube daily upload quota reached; the rest will not be uploaded today. ({str(e)[:150]})")
     return episode

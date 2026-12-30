@@ -88,6 +88,9 @@ social:
   facebook: false
 
 youtube:
+  schedule:                  # steady release times (IST): videos are uploaded when ready and go public at these times
+    long: "19:00"            # the daily long video, prime time
+    shorts: ["13:00", "21:00"]   # the two Shorts cut from it
   privacy: "public"          # publish immediately (use "private" to review before publishing)
   category_id: "25"          # News & Politics
   tags: ["hindi news", "हिंदी समाचार", "आज की ताजा खबर", "india news", "unbiased news", "fact check"]
