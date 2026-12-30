@@ -16,7 +16,8 @@ from .text import Font, wrap
 from .tts import Speaker, read_wav
 
 W, H, FPS = 1080, 1920, 25
-TAG_COLORS = {"news": ACCENT, "mystery": (124, 77, 255), "supernatural": (230, 126, 34), "cricket": (30, 150, 80), "celeb": (214, 51, 132), "cars": (230, 80, 40)}
+TAG_COLORS = {"news": ACCENT, "mystery": (124, 77, 255), "supernatural": (230, 126, 34), "cricket": (30, 150, 80), "celeb": (214, 51, 132), "cars": (230, 80, 40),
+              "business": (30, 120, 200), "explainer": (30, 150, 140), "scam": (200, 60, 40)}
 
 
 def caption_chunks(text, max_words=4):
@@ -80,6 +81,8 @@ def render_reel(content, cfg, out_dir):
     name = cfg["channel"].get("spoken_name") or cfg["channel"]["name"]
     variants = t.get("reel_outros") or [t["reel_outro"]]
     outro = variants[sum(map(ord, content["title"])) % len(variants)].format(name=name)
+    if content.get("outro"):  # e.g. a Short cut from a long video points to that video
+        outro = content["outro"]
     wav = out_dir / "voice.wav"
     speaker = Speaker(cfg)
     angry = bool(content.get("angry")) and not content.get("tragedy")

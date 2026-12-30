@@ -22,6 +22,8 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 70 characters) w
 - "hook": 2 short spoken sentences in Hindi that open the video with a curious question or surprising claim taken from
   the text (no greeting, no channel name).
 - "summary": 2 sentences in Hindi for the video description.
+- "comment_question": one short, opinion-inviting question in Hindi for viewers to answer in the comments (e.g.
+  "आपकी नज़र में कौन सही है?"), never about private matters.
 - "thumb_text": 2 to 4 huge punchy words for the thumbnail's first line, in Hinglish (e.g. "BYD से भी बड़ा").
 - "thumb_sub": 3 to 5 words for the thumbnail's second line (e.g. "चीन की नई ऑटो ताकत").
 - "thumb_photo": a short English search phrase for a real photo of the main subject (a product, brand, building or
@@ -217,6 +219,9 @@ def _episode(cfg, fmt, res, chapters, sources, today):
                      "explainer": f"तो ये थी आज की रोचक कहानी। अगर कुछ नया जाना हो तो वीडियो को लाइक और शेयर कीजिए, और {name} को फॉलो कीजिए।",
                      "scam": f"तो ये थी पूरी कहानी। सतर्क रहिए, और ये वीडियो उन्हें भी भेजिए जिन्हें इसकी ज़रूरत है। "
                              f"{name} को फॉलो कीजिए।"}[fmt]
+    q = str(res.get("comment_question") or "").strip()
+    if scene_fmt and q:  # ask the viewers something: comments help the video get recommended
+        outro_txt = outro_txt.replace(f"{name} को फॉलो कीजिए।", f"{q} अपना जवाब कमेंट में ज़रूर बताइए, और {name} को फॉलो कीजिए।", 1)
     segs = [{"id": "intro", "kind": "intro", "headline": title, "script": intro_txt}]
     for i, c in enumerate(chapters, 1):
         seg = {"id": f"ch{i:02d}", "kind": "story", "section": fmt, "headline": c["title"], "script": c["script"],
@@ -242,7 +247,7 @@ def _episode(cfg, fmt, res, chapters, sources, today):
         if scene_fmt else f"{title} | {tag}"
     if len(yt_title) > 100:
         yt_title = title[:90]
-    lines = [str(res.get("summary") or "").strip(), "", "अध्याय:"]
+    lines = [str(res.get("summary") or "").strip(), ""] + ([f"आपका जवाब कमेंट में: {q}", ""] if q else []) + ["अध्याय:"]
     lines += [f"{i}. {c['title']}" for i, c in enumerate(chapters, 1)]
     if fmt == "horror":
         lines += ["", "यह पूरी तरह काल्पनिक कहानी है। इसके सभी पात्र, स्थान और घटनाएँ काल्पनिक हैं।"]

@@ -118,7 +118,10 @@ def stage_video(cfg, d, ep):
 
 def stage_shorts(cfg, d, ep):
     if ep.get("format"):
-        print("Special long video: no Shorts today.")
+        from newsdesk.chapter_shorts import make_chapter_shorts
+        print("Cutting Shorts from the long video...")
+        ep = make_chapter_shorts(ep, cfg, d, count=cfg.get("shorts", {}).get("count", 2))
+        save(ep, d)
         return ep
     from newsdesk.shorts import render_shorts
     print("Making Shorts...")

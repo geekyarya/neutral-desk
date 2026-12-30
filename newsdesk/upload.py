@@ -89,7 +89,8 @@ def short_metadata(seg, cfg, main_url=None):
     lines = [seg["headline"], ""]
     if main_url:
         lines += [t["short_desc_full"].format(url=main_url), ""]
-    lines += [t["desc_sources"]] + [f"• {src['outlet']}: {src['url']}" for src in seg["sources"]]
+    lines += [t["desc_sources"]] + [(f"• {src['outlet']}: {src['url']}" if src.get("url") else f"• {src['outlet']}")
+                                         for src in seg["sources"]]
     lines += ["", t["desc_disclosure_text"], "", "#Shorts " + t["hashtags"]]
     return {"title": title, "description": "\n".join(lines)[:4900]}
 

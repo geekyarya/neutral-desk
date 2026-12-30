@@ -247,6 +247,19 @@ def real_scenes(ep, out_dir):
                 last = hit["path"]
                 if not hit.get("video") and hit not in found:
                     found.append({"path": hit["path"], "credit": hit.get("credit")})
+    for seg in ep["segments"]:  # a second picture per scene: the screen changes every few seconds (better retention)
+        scenes = seg.get("scenes") or []
+        pool = [c for c in found]
+        for j, sc in enumerate(scenes):
+            if sc.get("video") or not sc.get("path") or not pool:
+                continue
+            near = {scenes[x].get("path") for x in (j - 1, j, j + 1) if 0 <= x < len(scenes)}
+            options = [c for c in pool if rel(c["path"]) not in near]
+            if options:
+                alt = options[(j * 3 + len(seg["id"])) % len(options)]
+                sc["alt"] = rel(alt["path"])
+                if alt.get("credit") and alt.get("credit") != sc.get("credit"):
+                    sc["alt_credit"] = alt["credit"]
     if ep.get("thumb_photo"):
         hit = find(ep["thumb_photo"], "thumb")
         if hit:

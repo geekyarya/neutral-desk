@@ -269,7 +269,7 @@ def render_special(ep, cfg, out_dir):
 
     # visuals per segment: list of (image) already cropped for Ken Burns
     visual, bounds, hl_words = {}, {}, {}
-    scene_video, readers = {}, {}
+    scene_video, readers, alts = {}, {}, {}
     thumb_src = None
     if ep.get("thumb_path") and (out_dir / ep["thumb_path"]).exists():
         try:
@@ -300,6 +300,12 @@ def render_special(ep, cfg, out_dir):
                 imgs.append((img, sc.get("credit")))
                 if sc.get("video") and (out_dir / sc["video"]).exists():
                     scene_video[(k, j)] = str(out_dir / sc["video"])
+                elif sc.get("alt") and (out_dir / sc["alt"]).exists():
+                    try:
+                        alts[(k, j)] = (_cover(Image.open(out_dir / sc["alt"]).convert("RGB"), int(W * 1.12),
+                                               int(H * 1.12)), sc.get("alt_credit") or sc.get("credit"))
+                    except OSError:
+                        pass
             visual[k] = imgs
             continue
         if thumb_src is not None and sg["kind"] == "intro" and not horror:
@@ -404,6 +410,23 @@ def render_special(ep, cfg, out_dir):
             intro_cache["l"] = layer
         return intro_cache["l"]
 
+    pill_cache = {}
+
+    def pill_layer():
+        if "l" not in pill_cache:
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(layer)
+            ft = Font(s(26), True)
+            text = "सब्सक्राइब करें"
+            tw = ft.length(d, text)
+            x0, y0 = s(24), H - s(260)
+            d.rounded_rectangle([x0, y0, x0 + tw + s(96), y0 + s(52)], radius=s(26), fill=(210, 20, 30))
+            d.polygon([(x0 + s(20), y0 + s(14)), (x0 + s(20), y0 + s(38)), (x0 + s(40), y0 + s(26))], fill=(255, 255, 255))
+            ft.draw(d, (x0 + s(54), y0 + s(8)), text, (255, 255, 255))
+            pill_cache["l"] = layer
+        return pill_cache["l"]
+
+    sub_times = [min(22.0, total * 0.15), total * 0.62]  # early reminder and one near the end of the middle
     punch_cache = {}
 
     def punch_layer(k, j):
@@ -443,7 +466,15 @@ def render_special(ep, cfg, out_dir):
                 readers[(k, j)] = _VideoReader(vp, W, H, fps)
             base = readers[(k, j)].read().convert("RGBA")
         else:
-            base = _kenburns(imgs[j][0], p, W, H, j % 2 == 1).convert("RGBA")
+            alt = alts.get((k, j))
+            if alt and p >= 0.5:  # second picture for the back half of the scene, with a quick dissolve
+                p2 = (p - 0.5) / 0.5
+                base = _kenburns(alt[0], p2, W, H, j % 2 == 0).convert("RGBA")
+                if p < 0.56:
+                    first = _kenburns(imgs[j][0], 1.0, W, H, j % 2 == 1).convert("RGBA")
+                    base = Image.blend(first, base, (p - 0.5) / 0.06)
+            else:
+                base = _kenburns(imgs[j][0], p, W, H, j % 2 == 1).convert("RGBA")
         if bd is not None and not vp and p > 0.92 and j + 1 < len(imgs):  # smooth dissolve into the next scene
             nxt = _kenburns(imgs[j + 1][0], 0.0, W, H, (j + 1) % 2 == 1).convert("RGBA")
             base = Image.blend(base, nxt, (p - 0.92) / 0.08)
@@ -464,6 +495,9 @@ def render_special(ep, cfg, out_dir):
                 base.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, dark)))
         if sg["kind"] == "intro" and not horror:
             base.alpha_composite(intro_layer(sg["headline"]))
+        gt = i / fps
+        if not horror and sg["kind"] == "story" and any(0 <= gt - t0 < 4.0 for t0 in sub_times):
+            base.alpha_composite(pill_layer())  # "subscribe" reminder, 4 seconds
         base.alpha_composite(top_layer(k))
         if bd is not None and segs[k]["scenes"][j].get("text") and (tl - bd[j] * dur) < 2.4:
             base.alpha_composite(punch_layer(k, j))
