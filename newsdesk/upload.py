@@ -49,7 +49,18 @@ def build_metadata(episode, cfg):
                 desc = head + "Chapters:\n" + "\n".join(rows) + "\n\n" + tail
         if credits and "Photos:" not in desc:
             desc = desc.replace("\n\n#", "\n\nPhotos: " + "; ".join(dict.fromkeys(credits))[:1200] + "\n\n#", 1)
-        return {"title": episode["title"], "description": desc[:4900]}
+        names = []  # the people and teams in the video make good tags (search)
+        for sg in episode["segments"]:
+            for v in sg.get("visuals") or []:
+                v = v.split(" (")[0].strip()
+                if v and v not in names:
+                    names.append(v)
+        tags, total = [], 0
+        for t_ in list(cfg["youtube"]["tags"]) + names:
+            if t_ and t_ not in tags and total + len(t_) + 3 < 480:
+                tags.append(t_)
+                total += len(t_) + 3
+        return {"title": episode["title"], "description": desc[:4900], "tags": tags}
     t = T(cfg)
     name = cfg["channel"]["name"]
     stories = [s for s in episode["segments"] if s["kind"] == "story"]
@@ -117,7 +128,7 @@ def upload_video(yt, cfg, path, meta, thumb=None, publish_at=None):
 
     body = {
         "snippet": {"title": meta["title"], "description": meta["description"],
-                    "tags": cfg["youtube"]["tags"], "categoryId": cfg["youtube"]["category_id"],
+                    "tags": meta.get("tags") or cfg["youtube"]["tags"], "categoryId": cfg["youtube"]["category_id"],
                     "defaultLanguage": cfg["channel"]["language"],
                     "defaultAudioLanguage": cfg["channel"]["language"]},
         "status": {"privacyStatus": os.environ.get("YT_PRIVACY", cfg["youtube"]["privacy"]),

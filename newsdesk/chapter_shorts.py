@@ -40,7 +40,7 @@ def make_chapter_shorts(ep, cfg, out_dir, count=2):
         content = {"type": ep["format"], "title": seg["headline"][:45], "script": _trim(seg["script"]),
                    "caption": "", "music": seg.get("music") or "chill", "meme_line": "", "angry": False,
                    "tragedy": False, "chip": None, "media": uniq[:6],
-                   "outro": f"पूरा वीडियो हमारे चैनल {name} पर देखिए, लिंक डिस्क्रिप्शन में है।"}
+                   "outro": f"पूरा वीडियो हमारे चैनल {name} पर देखिए, लिंक डिस्क्रिप्शन में है, और सब्सक्राइब ज़रूर कीजिए।"}
         folder = out_dir / "shorts" / seg["id"]
         folder.mkdir(parents=True, exist_ok=True)
         try:

@@ -80,6 +80,8 @@ Below are recent cricket headlines, each with its outlet. Pick the 6 stories Ind
 matches and series, India players, board and selection decisions, big debates), most important first; each story is
 one chapter. Use ONLY facts in the items: attribute them ("according to ..."), never invent scores, quotes,
 predictions or numbers, show both sides of any dispute, and never attack a player personally. {style}
+SEARCH-FRIENDLY TITLE: begin the title with the most searched name or event (for example "Shreyas Iyer captaincy row"
+or "IND vs AUS 3rd Test"), then a short hook; the first sentence of the summary must repeat those names.
 Return JSON with:
 """ + SCENE_KEYS + """
 

@@ -134,6 +134,17 @@ def render_reel(content, cfg, out_dir):
         cap_y = 640 if show_anchor else 900
     readers = {}
 
+    sub_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))  # "subscribe" button for the last 3.5 seconds
+    sd = ImageDraw.Draw(sub_layer)
+    sf = Font(46, True)
+    stext = "सब्सक्राइब करें"
+    sw_ = sf.length(sd, stext)
+    sx, sy = (W - sw_ - 120) // 2, H - 330
+    sd.rounded_rectangle([sx, sy, sx + sw_ + 120, sy + 84], radius=42, fill=(210, 20, 30))
+    sd.polygon([(sx + 30, sy + 22), (sx + 30, sy + 62), (sx + 66, sy + 42)], fill=(255, 255, 255))
+    sf.draw(sd, (sx + 84, sy + 14), stext, (255, 255, 255))
+    total_s = n / FPS
+
     cap_cache = {}
 
     def caption_layer(ci):
@@ -193,6 +204,9 @@ def render_reel(content, cfg, out_dir):
                 img.alpha_composite(caption_layer(ci))
                 frame_cache[key] = img
             img = frame_cache[key].copy()
+        if i / FPS > total_s - 3.5:
+            img = img.convert("RGBA")
+            img.alpha_composite(sub_layer)
         if sticker is not None and meme_t <= i / FPS < meme_t + MEME_SECONDS:
             img = paste_sticker(img.convert("RGBA"), sticker, i / FPS - meme_t, MEME_SECONDS,
                                 (W // 2, 760 if items else 900))
