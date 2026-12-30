@@ -25,8 +25,8 @@ WIKI_UA = {"User-Agent": "ZeroMasalaBot/1.0 (https://geekyarya.github.io/neutral
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 COMMON_RULES = """Return JSON with these keys:
-- "title": on-screen hook, max 45 characters, in {language_short}; punchy and provocative is fine, but it must be
-  accurate to the reports (no false or exaggerated claims).
+- "title": on-screen hook, max 45 characters, in {language_short}; start with the main player/team/person name
+  (people search for names), punchy and provocative is fine, but it must be accurate to the reports.
 - "script": what the narrator says, {words} words, in {language}
   Frame the story around what is DISPUTED: who says what, what is established and what is only alleged; never
   declare anyone guilty, never take a side, never incite hatred against any community, religion or caste, never

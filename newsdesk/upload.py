@@ -60,6 +60,9 @@ def build_metadata(episode, cfg):
             if t_ and t_ not in tags and total + len(t_) + 3 < 480:
                 tags.append(t_)
                 total += len(t_) + 3
+        tg = cfg["channel"].get("telegram_url")
+        if tg:
+            desc = f"Telegram पर जुड़िए: {tg}\n\n" + desc
         return {"title": episode["title"], "description": desc[:4900], "tags": tags}
     t = T(cfg)
     name = cfg["channel"]["name"]
@@ -98,6 +101,8 @@ def short_metadata(seg, cfg, main_url=None):
     if len(title) > 100:
         title = seg["headline"][:90] + " #Shorts"
     lines = [seg["headline"], ""]
+    if cfg["channel"].get("telegram_url"):
+        lines += [f"Telegram पर जुड़िए: {cfg['channel']['telegram_url']}", ""]
     if main_url:
         lines += [t["short_desc_full"].format(url=main_url), ""]
     lines += [t["desc_sources"]] + [(f"• {src['outlet']}: {src['url']}" if src.get("url") else f"• {src['outlet']}")
@@ -153,6 +158,17 @@ def upload_video(yt, cfg, path, meta, thumb=None, publish_at=None):
         raise
     vid = resp["id"]
     print(f"Uploaded: https://youtu.be/{vid} ({body['status']['privacyStatus']})  {meta['title']}")
+    try:  # tell the Telegram channel (if set up); scheduled videos say when they go live
+        from . import telegram
+        when = ""
+        if publish_at:
+            import datetime as dt
+            ist = dt.datetime.fromisoformat(publish_at.replace("Z", "+00:00")).astimezone(
+                dt.timezone(dt.timedelta(hours=5, minutes=30)))
+            when = f"\n(लाइव होगा {ist.strftime('%d %b, %I:%M %p')} IST)"
+        telegram.post(f"{meta['title']}{when}\nhttps://youtu.be/{vid}")
+    except Exception as e:
+        print(f"   (telegram skipped: {e})")
     if thumb and Path(thumb).exists():
         try:
             yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb))).execute()
@@ -174,6 +190,8 @@ def upload_reel_short(cfg, reel_dir, interactive=False):
         title = meta["title"][:88] + " #Shorts"
     yt_line = T(cfg)["reel_yt_line"].format(name=cfg["channel"]["name"])  # "watch on YouTube" is pointless on YouTube
     lines = [l for l in caption.split("\n") if not l.startswith(yt_line) and not l.startswith("http")]
+    if cfg["channel"].get("telegram_url"):
+        lines = [f"Telegram पर जुड़िए: {cfg['channel']['telegram_url']}", ""] + lines
     desc = "\n".join(lines)[:4900]
     yt = build("youtube", "v3", credentials=credentials(interactive))
     try:

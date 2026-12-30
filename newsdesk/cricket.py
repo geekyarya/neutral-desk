@@ -25,7 +25,7 @@ def _prompts():
     from .reels import COMMON_RULES, extra_keys
     news = """You write 20-30 second cricket news Reels for a fact-first channel called Only Masala.
 Below are recent cricket headlines from different outlets. Pick the ONE most controversial or hotly debated story
-Indian fans are arguing about (a row, spat, selection or captaincy debate, umpiring or DRS dispute, ban, criticism of a
+Indian fans are arguing about, preferring the story the MOST outlets in the list are covering (that is what people search for) (a row, spat, selection or captaincy debate, umpiring or DRS dispute, ban, criticism of a
 player or board); if nothing is controversial, pick the biggest India story. Present what each side says, what is
 established and what is only alleged; never declare anyone guilty and never mock or run down a player personally. Use all items about that same story. State scores, results and numbers ONLY if they appear in the
 items; attribute anything reported by a single outlet ("according to ..."); never invent a score, player quote or

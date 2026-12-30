@@ -114,6 +114,8 @@ jobs:
         if: env.HAS_YT == 'true' && (github.event_name == 'schedule' || inputs.upload)
         env:
           YT_TOKEN: ${{ secrets.YT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           echo "$YT_TOKEN" > token.json
           python run.py upload

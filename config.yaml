@@ -14,6 +14,7 @@ channel:
   name: "Only Masala"                # shown on screen
   spoken_name: "ओनली मसाला"           # how the anchor says it (write in the episode's language)
   tagline: "खबर, क्रिकेट, रहस्य और बहुत सारा मसाला"
+  telegram_url: ""                   # your Telegram channel link (https://t.me/...), added to video descriptions when set
   youtube_url: ""                    # optional: the YouTube channel link, added to Reel captions when set
   language: "hi"                     # hi = Hindi, en = English
 
