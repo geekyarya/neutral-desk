@@ -7,7 +7,7 @@ from .reel_render import render_reel
 from .strings import T
 
 
-def _trim(script, max_words=140):
+def _trim(script, max_words=85):
     """Whole sentences up to about max_words (a Short should stay under a minute at 1.5x speed)."""
     out, n = [], 0
     for sent in re.split(r"(?<=[।.!?])\s+", script.strip()):
