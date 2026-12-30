@@ -181,3 +181,14 @@ assets/fonts/          Noto Sans + Noto Sans Devanagari (free, OFL licence)
 newsdesk/upload.py     YouTube upload + description with sources
 colab/lipsync.ipynb    realistic face (SadTalker, free GPU)
 ```
+
+## Automatic comment replies
+
+`python run.py replies` (and the `replies` workflow, twice a day) drafts a short reply to new viewer comments and,
+when `comments.live: true`, posts it. Hostile, political, spam, link and unclear comments are skipped. It needs a
+separate login with the comment permission, kept apart from the upload token:
+
+1. On your own computer, with `client_secret.json` in the repo folder: `python run.py auth-comments`
+   (the Google OAuth consent screen must list the `youtube.force-ssl` scope).
+2. Put the whole contents of the created `token_comments.json` into the GitHub secret `YT_TOKEN_COMMENTS`.
+3. Leave `comments.live: false` for a few days and read the workflow logs ("would post" lines); then set it to true.

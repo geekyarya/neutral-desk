@@ -13,6 +13,8 @@
   python run.py reel [--slot N]   one 20-30 s Instagram Reel for the current (or given) slot -> output/reels/<id>/
   python run.py reel-publish --video-url URL [--reel ID] [--to facebook]   post that Reel (Instagram default)
   python run.py auth              one-time YouTube login
+  python run.py auth-comments     one-time login that allows replying to comments (saves token_comments.json)
+  python run.py replies           reply to new comments (dry run until comments.live is true)
   python run.py pack              zip face + voice files for colab/lipsync.ipynb (realistic anchor)
 """
 import argparse
@@ -220,7 +222,7 @@ def stage_pack(cfg, d, ep):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["script", "audio", "video", "shorts", "upload", "all", "auth", "pack", "weekly",
+    ap.add_argument("stage", choices=["script", "audio", "video", "shorts", "upload", "all", "auth", "auth-comments", "replies", "pack", "weekly",
                                        "reel", "reel-publish", "fb-video", "reel-youtube"])
     ap.add_argument("--date", help="episode date folder (default today)")
     ap.add_argument("--upload", action="store_true", help="with 'all': also upload")
@@ -231,6 +233,12 @@ def main():
     ap.add_argument("--to", choices=["instagram", "facebook"], default="instagram", help="reel-publish: where")
     a = ap.parse_args()
     cfg = load_config(a.config)
+    if a.stage == "auth-comments":
+        from newsdesk.replies import authorize
+        return authorize()
+    if a.stage == "replies":
+        from newsdesk.replies import run as run_replies
+        return run_replies(cfg)
     if a.stage == "weekly":
         return stage_weekly(cfg, a)
     if a.stage == "reel":

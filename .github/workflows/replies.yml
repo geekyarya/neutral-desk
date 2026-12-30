@@ -1,0 +1,45 @@
+# Replies to viewer comments (twice a day). Dry run until `comments.live` is true in config.yaml
+# (or run it by hand with live = true). Needs the repo secrets GEMINI_API_KEY and YT_TOKEN_COMMENTS.
+name: replies
+
+on:
+  schedule:
+    - cron: "30 6,15 * * *"   # 12:00 and 20:30 IST
+  workflow_dispatch:
+    inputs:
+      live:
+        description: "Really post the replies (default: dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: replies
+
+jobs:
+  replies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HAS_TOKEN: ${{ secrets.YT_TOKEN_COMMENTS != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Use Gemini
+        run: |
+          sed -i 's/^  provider: "ollama"/  provider: "gemini"/' config.yaml
+      - name: Reply to comments
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_TOKEN_COMMENTS: ${{ secrets.YT_TOKEN_COMMENTS }}
+          REPLIES_LIVE: ${{ github.event_name == 'workflow_dispatch' && (inputs.live && 'true' || 'false') || '' }}
+        run: python run.py replies
+      - name: No comment token yet
+        if: env.HAS_TOKEN != 'true'
+        run: echo "YT_TOKEN_COMMENTS is not set; nothing to do (see README, comment replies)."
