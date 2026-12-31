@@ -5,7 +5,7 @@ import random
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import ImageChops, Image, ImageDraw, ImageEnhance, ImageFilter
 
 HOST_DIR = Path(__file__).resolve().parent.parent / "assets" / "host"
 
@@ -193,58 +193,94 @@ def bust(height):
     return outlined(feathered(scaled(imgs[0], height)))
 
 
-def box_head(img, face, body=(24, 24, 30), glow=(255, 214, 64)):
-    """Real photo, head hidden under a sleek matte-black cube with a softly glowing smile (our own design).
-    Rounded edges, light gradient on the faces, a soft shadow on the shoulders. `face` = (x, y, w, h)."""
+def box_head(img, face, glow=(255, 205, 70)):
+    """Real photo, head inside a glossy black LED-screen cube: bevelled edges, glass reflections, a glowing pixel
+    smile with bloom, a dark gap at the collar and a contact shadow. Our own design. `face` = (x, y, w, h)."""
     from PIL import ImageFilter
     img = img.convert("RGB")
     x, y, fw, fh = face
+    W, H = img.size
     cx, cy = x + fw / 2, y + fh * 0.40
     bw, bh = fw * 1.95, fw * 2.05
-    depth = fw * 0.40
+    dp = fw * 0.40
     x0, y0, x1, y1 = cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2
-    W, H = img.size
-    sc = 3                                           # draw big, shrink: smooth edges
-    def lay(): return Image.new("RGBA", (W * sc, H * sc), (0, 0, 0, 0))
-    def P(pts): return [(a * sc, b * sc) for a, b in pts]
-    # soft shadow under the cube, onto the neck and shoulders
+    sc = 3
+    SW, SH = W * sc, H * sc
+    rgba = lambda: Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
+    S = lambda pts: [(a * sc, b * sc) for a, b in pts]
+    base = img.convert("RGBA")
+    # contact shadow on collar and shoulders
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).ellipse([x0 - fw * 0.1, y1 - fw * 0.55, x1 + depth, y1 + fw * 0.45], fill=(0, 0, 0, 150))
-    out = img.convert("RGBA")
-    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(fw * 0.12)))
-    over = lay(); d = ImageDraw.Draw(over)
-    top = [(x0, y0), (x1, y0), (x1 + depth, y0 - depth * 0.8), (x0 + depth, y0 - depth * 0.8)]
-    side = [(x1, y0), (x1 + depth, y0 - depth * 0.8), (x1 + depth, y1 - depth * 0.8), (x1, y1)]
-    rim = (70, 70, 84, 255)
-    d.polygon(P(top), fill=(58, 58, 70, 255), outline=rim)
-    d.polygon(P(side), fill=(14, 14, 18, 255), outline=rim)
-    # front face with a vertical sheen
-    front = Image.new("RGBA", (W * sc, H * sc), (0, 0, 0, 0))
-    g = np.zeros((int((y1 - y0) * sc), int((x1 - x0) * sc), 4), np.uint8)
-    t = np.linspace(0, 1, g.shape[1])[None, :]
-    shade = (1.25 - 0.55 * t) * np.ones((g.shape[0], 1))
-    for k in range(3):
-        g[..., k] = np.clip(body[k] * shade * 1.0 + 14, 0, 255)
-    g[..., 3] = 255
-    gi = Image.fromarray(g, "RGBA")
-    m = Image.new("L", gi.size, 0)
-    ImageDraw.Draw(m).rounded_rectangle([0, 0, gi.width - 1, gi.height - 1], radius=int(fw * 0.10 * sc), fill=255)
-    gi.putalpha(m)
-    over.alpha_composite(gi, (int(x0 * sc), int(y0 * sc)))
+    ImageDraw.Draw(sh).ellipse([x0 - fw * 0.15, y1 - fw * 0.45, x1 + dp, y1 + fw * 0.5], fill=(0, 0, 0, 190))
+    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(fw * 0.10)))
+    # dark gap between box and collar
+    gap = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(gap).rectangle([x0 + bw * 0.08, y1 - 2, x1 - bw * 0.05, y1 + fw * 0.08], fill=(5, 5, 8, 255))
+    base.alpha_composite(gap.filter(ImageFilter.GaussianBlur(fw * 0.02)))
+
+    def gradient(w, h, top, bot, angle_mix=0.0):
+        yy = np.linspace(0, 1, h)[:, None]; xx = np.linspace(0, 1, w)[None, :]
+        t = np.clip(yy * (1 - angle_mix) + xx * angle_mix, 0, 1)
+        arr = np.zeros((h, w, 4), np.uint8)
+        for k in range(3):
+            arr[..., k] = (top[k] * (1 - t) + bot[k] * t).astype(np.uint8)
+        arr[..., 3] = 255
+        return Image.fromarray(arr, "RGBA")
+
+    over = rgba()
+    def face_poly(pts, top, bot, mix):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+        bx0, by0, bx1, by1 = int(min(xs) * sc), int(min(ys) * sc), int(max(xs) * sc) + 1, int(max(ys) * sc) + 1
+        g = gradient(bx1 - bx0, by1 - by0, top, bot, mix)
+        m = Image.new("L", g.size, 0)
+        ImageDraw.Draw(m).polygon([(px * sc - bx0, py * sc - by0) for px, py in pts], fill=255)
+        g.putalpha(m); over.alpha_composite(g, (bx0, by0))
+    top = [(x0, y0), (x1, y0), (x1 + dp, y0 - dp * 0.8), (x0 + dp, y0 - dp * 0.8)]
+    side = [(x1, y0), (x1 + dp, y0 - dp * 0.8), (x1 + dp, y1 - dp * 0.8), (x1, y1)]
+    face_poly(top, (150, 160, 178), (60, 64, 76), 0.0)       # top catches the sky light
+    face_poly(side, (34, 36, 44), (6, 6, 9), 0.0)            # side in shade
+    face_poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], (46, 48, 58), (10, 10, 14), 0.35)
     d = ImageDraw.Draw(over)
-    d.rounded_rectangle(P([(x0, y0), (x1, y1)]) and [x0 * sc, y0 * sc, x1 * sc, y1 * sc], radius=int(fw * 0.10 * sc),
-                        outline=rim, width=int(fw * 0.012 * sc))
-    # glowing face: two soft eyes and a smile
-    gl = lay(); g2 = ImageDraw.Draw(gl)
+    # bevel: bright upper edges, dark lower edges
+    lw = max(2, int(fw * 0.018 * sc))
+    d.line(S([(x0, y1), (x0, y0), (x1, y0)]), fill=(190, 198, 215, 230), width=lw)
+    d.line(S([(x1, y0), (x1, y1), (x0, y1)]), fill=(8, 8, 10, 255), width=lw)
+    d.line(S([(x0, y0), (x0 + dp, y0 - dp * 0.8), (x1 + dp, y0 - dp * 0.8), (x1, y0)]), fill=(205, 212, 228, 235), width=lw)
+    d.line(S([(x1 + dp, y0 - dp * 0.8), (x1 + dp, y1 - dp * 0.8), (x1, y1)]), fill=(70, 74, 88, 255), width=lw)
+    # LED pixel grid on the front (fine dots make it read as a real screen)
+    grid = rgba(); gd = ImageDraw.Draw(grid)
+    step = max(3, int(fw * 0.032 * sc))
+    for gx in range(int(x0 * sc), int(x1 * sc), step):
+        gd.line([(gx, y0 * sc), (gx, y1 * sc)], fill=(0, 0, 0, 38), width=1)
+    for gy in range(int(y0 * sc), int(y1 * sc), step):
+        gd.line([(x0 * sc, gy), (x1 * sc, gy)], fill=(0, 0, 0, 38), width=1)
+    over.alpha_composite(grid)
+    # glowing smile + eyes made of pixels, with bloom
+    gl = rgba(); g2 = ImageDraw.Draw(gl)
     ew, eh = bw * 0.085, bw * 0.17
     ey = cy - bh * 0.07
     for ex in (cx - bw * 0.2, cx + bw * 0.2):
         g2.rounded_rectangle([(ex - ew / 2) * sc, (ey - eh / 2) * sc, (ex + ew / 2) * sc, (ey + eh / 2) * sc],
                              radius=int(ew / 2 * sc), fill=glow + (255,))
-    g2.arc([(cx - bw * 0.2) * sc, (cy + bh * 0.00) * sc, (cx + bw * 0.2) * sc, (cy + bh * 0.26) * sc], 20, 160,
-           fill=glow + (255,), width=int(fw * 0.05 * sc))
-    halo = gl.filter(ImageFilter.GaussianBlur(fw * 0.07 * sc))
-    over.alpha_composite(halo); over.alpha_composite(halo); over.alpha_composite(gl)
+    g2.arc([(cx - bw * 0.2) * sc, cy * sc, (cx + bw * 0.2) * sc, (cy + bh * 0.26) * sc], 20, 160, fill=glow + (255,),
+           width=int(fw * 0.05 * sc))
+    gl_px = gl.copy(); ImageDraw.Draw(gl_px)
+    px = rgba(); pd = ImageDraw.Draw(px)
+    for gx in range(int(x0 * sc), int(x1 * sc), step):
+        pd.line([(gx, y0 * sc), (gx, y1 * sc)], fill=(0, 0, 0, 120), width=1)
+    gl = ImageChops.multiply(gl, Image.new("RGBA", gl.size, (255, 255, 255, 255))) if False else gl
+    over.alpha_composite(gl)
+    bloom1 = gl.filter(ImageFilter.GaussianBlur(fw * 0.05 * sc)); bloom2 = gl.filter(ImageFilter.GaussianBlur(fw * 0.16 * sc))
+    over.alpha_composite(bloom1); over.alpha_composite(bloom2)
+    # glass reflections: a diagonal sheen and a soft window highlight
+    sheen = rgba(); sd = ImageDraw.Draw(sheen)
+    sd.polygon(S([(x0, y0), (x0 + bw * 0.42, y0), (x0 + bw * 0.12, y1), (x0, y1)]), fill=(255, 255, 255, 34))
+    sd.polygon(S([(x0 + bw * 0.50, y0), (x0 + bw * 0.58, y0), (x0 + bw * 0.28, y1), (x0 + bw * 0.20, y1)]), fill=(255, 255, 255, 18))
+    sd.rectangle(S([(x0 + bw * 0.08, y0 + bh * 0.06), (x0 + bw * 0.32, y0 + bh * 0.14)]), fill=(255, 255, 255, 40))
+    over.alpha_composite(sheen.filter(ImageFilter.GaussianBlur(fw * 0.012 * sc)))
+    # rim of cool light from the snow on the lower-left edge
+    rim = rgba(); ImageDraw.Draw(rim).line(S([(x0, y1 - bh * 0.5), (x0, y1)]), fill=(150, 190, 255, 120), width=lw * 2)
+    over.alpha_composite(rim.filter(ImageFilter.GaussianBlur(fw * 0.02 * sc)))
     over = over.resize((W, H), Image.LANCZOS)
-    out.alpha_composite(over)
-    return out.convert("RGB")
+    base.alpha_composite(over)
+    return base.convert("RGB")
