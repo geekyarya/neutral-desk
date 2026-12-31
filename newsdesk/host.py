@@ -191,3 +191,33 @@ def bust(height):
     if not imgs:
         return None
     return outlined(feathered(scaled(imgs[0], height)))
+
+
+def box_head(img, face, front=(255, 214, 40), outline=(20, 20, 20)):
+    """Hide the head under a big yellow cube with a simple friendly face (our own design, not a copy of anyone's).
+    `face` = (x, y, w, h) of the detected face in pixels."""
+    img = img.convert("RGB")
+    x, y, fw, fh = face
+    cx, cy = x + fw / 2, y + fh * 0.42              # head centre (hair makes the head taller than the face)
+    bw, bh = fw * 1.95, fw * 2.05                    # front face of the cube
+    depth = fw * 0.42
+    x0, y0, x1, y1 = cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2
+    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    shade = lambda c, k: tuple(max(0, min(255, int(v * k))) for v in c)
+    top = [(x0, y0), (x1, y0), (x1 + depth, y0 - depth * 0.8), (x0 + depth, y0 - depth * 0.8)]
+    side = [(x1, y0), (x1 + depth, y0 - depth * 0.8), (x1 + depth, y1 - depth * 0.8), (x1, y1)]
+    d.polygon(top, fill=shade(front, 1.12) + (255,), outline=outline + (255,))
+    d.polygon(side, fill=shade(front, 0.72) + (255,), outline=outline + (255,))
+    d.rectangle([x0, y0, x1, y1], fill=front + (255,), outline=outline + (255,), width=max(3, int(fw * 0.025)))
+    # face on the cube: two tall eyes and a smile
+    ew, eh = bw * 0.10, bh * 0.20
+    ey = cy - bh * 0.06
+    for ex in (cx - bw * 0.2, cx + bw * 0.2):
+        d.rounded_rectangle([ex - ew / 2, ey - eh / 2, ex + ew / 2, ey + eh / 2], radius=ew / 2, fill=outline + (255,))
+        d.ellipse([ex - ew * 0.22, ey - eh * 0.32, ex + ew * 0.22, ey - eh * 0.06], fill=(255, 255, 255, 255))
+    d.arc([cx - bw * 0.22, cy + bh * 0.02, cx + bw * 0.22, cy + bh * 0.30], 15, 165, fill=outline + (255,),
+          width=max(5, int(fw * 0.045)))
+    out = img.convert("RGBA")
+    out.alpha_composite(over)
+    return out.convert("RGB")
