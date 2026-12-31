@@ -540,6 +540,87 @@ def render_special(ep, cfg, out_dir):
     return final
 
 
+def _fade_edge(img, side, frac=0.35):
+    """Photo as RGBA whose `side` edge ("left"/"right") fades out, so it melts into the background."""
+    w, h = img.size
+    ramp = np.clip(np.linspace(0, 1, w) / frac, 0, 1) if side == "left" else np.clip(np.linspace(1, 0, w) / frac, 0, 1)
+    out = img.convert("RGBA")
+    out.putalpha(Image.fromarray((np.tile(ramp, (h, 1)) * 255).astype(np.uint8)))
+    return out
+
+
+def player_thumbnail(ep, hero, second, cfg, L):
+    """Sports-channel look: dark team-colour background, a big close-up of the subject on the left, a second pose on
+    the right, a red banner with white text, then the key word huge in yellow, and a small caption on top."""
+    W, H, s = L.W, L.H, L.s
+    small = hero.convert("RGB").resize((24, 24))
+    arr = np.array(small).reshape(-1, 3).astype(float)
+    sat = arr.max(1) - arr.min(1)
+    tone = arr[np.argsort(-sat)[: max(4, len(arr) // 12)]].mean(0)
+    bgc = tuple(int(v * 0.30) + 6 for v in tone)
+    img = Image.new("RGBA", (W, H), bgc + (255,))
+    # soft light in the middle, dark corners
+    yy, xx = np.mgrid[0:H, 0:W]
+    vig = 1 - 0.55 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2) / 2
+    base_arr = np.array(img.convert("RGB")).astype(float) * vig[..., None] * 1.25
+    img = Image.fromarray(np.clip(base_arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    # left: tight close-up of the hero (centre-top crop, zoomed)
+    lw = int(W * 0.42)
+    hh = hero.convert("RGB")
+    zoom = max(lw / hh.width, H / hh.height) * 1.15
+    z = hh.resize((int(hh.width * zoom), int(hh.height * zoom)), Image.LANCZOS)
+    cx0 = max(0, (z.width - lw) // 2); cy0 = max(0, int((z.height - H) * 0.25))
+    left = _fade_edge(z.crop((cx0, cy0, cx0 + lw, cy0 + H)).resize((lw, H)), "right", 0.30)
+    img.alpha_composite(left, (0, 0))
+    # right: second picture (or a different crop of the same one)
+    rw = int(W * 0.34)
+    sc_ = (second or hero).convert("RGB")
+    zoom2 = max(rw / sc_.width, H / sc_.height) * (1.0 if second else 1.6)
+    z2 = sc_.resize((int(sc_.width * zoom2), int(sc_.height * zoom2)), Image.LANCZOS)
+    cx2 = (z2.width - rw) // 2 if second else max(0, z2.width - rw)
+    cy2 = max(0, (z2.height - H) // 2)
+    right = _fade_edge(z2.crop((cx2, cy2, cx2 + rw, cy2 + H)).resize((rw, H)), "left", 0.30)
+    img.alpha_composite(right, (W - rw, 0))
+    d = ImageDraw.Draw(img)
+    text = ep["thumb_text"]
+    words = text.split()
+    cut = max(1, len(words) // 2) if len(words) > 2 else 1
+    top_txt, key_txt = " ".join(words[:cut]), " ".join(words[cut:]) or " ".join(words)
+    if len(words) == 1:
+        top_txt = ep.get("thumb_sub") or ""
+    # banner
+    bf = Font(s(92), True)
+    bwid = bf.length(d, top_txt) + s(70)
+    bx = (W - bwid) // 2
+    by = int(H * 0.40)
+    d.rectangle([bx, by, bx + bwid, by + s(128)], fill=(196, 18, 28))
+    d.rectangle([bx, by, bx + bwid, by + s(128)], outline=(255, 255, 255), width=s(3))
+    bf.draw(d, (bx + s(35), by + s(12)), top_txt, (255, 255, 255))
+    # key text, huge yellow
+    size = 150
+    kf = Font(s(size), True)
+    while kf.length(d, key_txt) > W * 0.60 and size > 70:
+        size -= 8
+        kf = Font(s(size), True)
+    kx = (W - kf.length(d, key_txt)) // 2
+    kf.draw(d, (kx, by + s(135)), key_txt, (255, 214, 40), 9, (0, 0, 0))
+    # caption on top
+    sub = ep.get("thumb_sub")
+    if sub:
+        sf = Font(s(58), True)
+        sx = (W - sf.length(d, sub)) // 2
+        sf.draw(d, (sx, s(34)), sub, (255, 255, 255), 5, (0, 0, 0))
+    out = ImageEnhance.Contrast(ImageEnhance.Color(img.convert("RGB")).enhance(1.2)).enhance(1.08)
+    out = out.filter(ImageFilter.UnsharpMask(radius=2, percent=60))
+    d = ImageDraw.Draw(out)
+    badge = Font(s(28), True)
+    name = cfg["channel"]["name"].upper()
+    bw = badge.length(d, name)
+    d.rounded_rectangle([W - bw - s(44), H - s(58), W - s(14), H - s(14)], radius=s(10), fill=(0, 0, 0))
+    badge.draw(d, (W - bw - s(29), H - s(53)), name, (255, 214, 40))
+    return out
+
+
 def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
     W, H, s = L.W, L.H, L.s
     base = None
@@ -551,6 +632,11 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
     if base is None:
         k = next((k for k, sg in enumerate(ep["segments"]) if sg["kind"] == "story" and visual.get(k)), None)
         base = visual[k][0][0] if k is not None else Image.new("RGB", (W, H), (14, 26, 52))
+    if ep.get("thumb_text") and not horror:
+        others = [v[0][0] for k_, v in sorted(visual.items()) if v and v[0][0] is not base]
+        out = player_thumbnail(ep, base, others[0] if others else None, cfg, L)
+        out.save(Path(out_dir) / "thumbnail.jpg", quality=93)
+        return
     img = _cover(base, W, H).convert("RGBA")
     hcfg = cfg.get("host") or {}
     hostimg = host_mod.bust(int(H * 0.92)) if (hcfg.get("enabled") and hcfg.get("thumbnail") and not horror) else None

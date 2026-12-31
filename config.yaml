@@ -91,7 +91,7 @@ comments:
 # The channel host: the owner's cartoon + mystery-mask picture (assets/host/ready/) in thumbnails and cut-ins.
 host:
   enabled: true
-  thumbnail: true            # host on the long-video thumbnail
+  thumbnail: false           # host on the long-video thumbnail
   cutins: false              # host with a speech bubble at key moments of the long videos
   shorts: false              # host in the second half of the Shorts, asking the viewer a question
 
