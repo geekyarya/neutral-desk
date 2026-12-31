@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 from . import anchor as anchor_mod
 from .persona import persona
 from .reel_render import caption_chunks
+from . import host as host_mod
 from .render import ACCENT, AMBER, WHITE, Layout, _VideoReader, _concat_audio, _cover, _kenburns, _pip_sprites, encode
 from .text import Font, wrap
 
@@ -410,6 +411,8 @@ def render_special(ep, cfg, out_dir):
             intro_cache["l"] = layer
         return intro_cache["l"]
 
+    hcfg = cfg.get("host") or {}
+    host_cut = host_mod.bust(int(H * 0.60)) if (hcfg.get("enabled") and hcfg.get("cutins")) else None
     pill_cache = {}
 
     def pill_layer():
@@ -433,8 +436,23 @@ def render_special(ep, cfg, out_dir):
         if (k, j) not in punch_cache:
             layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             d = ImageDraw.Draw(layer)
-            big = Font(s(70), True)
             text = segs[k]["scenes"][j]["text"]
+            if host_cut is not None:  # the host steps in with a speech bubble
+                layer.alpha_composite(host_cut, (W - host_cut.width - s(10), H - host_cut.height + s(6)))
+                bf = Font(s(40), True)
+                lines = wrap(d, text, bf, s(420), 3)
+                bw = max(bf.length(d, ln) for ln in lines) + s(48)
+                bh = len(lines) * s(52) + s(32)
+                bx, by = W - host_cut.width - bw - s(6), H - host_cut.height + s(70)
+                d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=s(22), fill=(255, 255, 255, 245),
+                                    outline=(20, 20, 20, 255), width=s(4))
+                d.polygon([(bx + bw - s(2), by + bh * 0.35), (bx + bw + s(34), by + bh * 0.5),
+                           (bx + bw - s(2), by + bh * 0.65)], fill=(255, 255, 255, 245), outline=(20, 20, 20, 255))
+                for n_, ln in enumerate(lines):
+                    bf.draw(d, (bx + s(24), by + s(16) + n_ * s(52)), ln, (15, 15, 15))
+                punch_cache[(k, j)] = layer
+                return layer
+            big = Font(s(70), True)
             tw = big.length(d, text)
             d.rounded_rectangle([(W - tw) / 2 - s(30), H * 0.36 - s(14), (W + tw) / 2 + s(30), H * 0.36 + s(92)],
                                 radius=s(14), fill=(0, 0, 0, 140))
@@ -499,7 +517,7 @@ def render_special(ep, cfg, out_dir):
         if not horror and sg["kind"] == "story" and any(0 <= gt - t0 < 4.0 for t0 in sub_times):
             base.alpha_composite(pill_layer())  # "subscribe" reminder, 4 seconds
         base.alpha_composite(top_layer(k))
-        if bd is not None and segs[k]["scenes"][j].get("text") and (tl - bd[j] * dur) < 2.4:
+        if bd is not None and segs[k]["scenes"][j].get("text") and (tl - bd[j] * dur) < (3.4 if host_cut is not None else 2.4):
             base.alpha_composite(punch_layer(k, j))
         chs = chunks[k]
         if chs:
@@ -534,6 +552,11 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
         k = next((k for k, sg in enumerate(ep["segments"]) if sg["kind"] == "story" and visual.get(k)), None)
         base = visual[k][0][0] if k is not None else Image.new("RGB", (W, H), (14, 26, 52))
     img = _cover(base, W, H).convert("RGBA")
+    hcfg = cfg.get("host") or {}
+    hostimg = host_mod.bust(int(H * 0.92)) if (hcfg.get("enabled") and hcfg.get("thumbnail") and not horror) else None
+    if hostimg is not None:  # a little darker behind, host big on the right (the Crico look)
+        img.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 70)))
+        img.alpha_composite(hostimg, (W - hostimg.width + int(W * 0.02), H - hostimg.height + int(H * 0.02)))
     d = ImageDraw.Draw(img)
     text = ep.get("thumb_text") or ep["segments"][0]["headline"]
     if ep.get("thumb_text") and not horror:  # huge two-colour headline plus a red sub-banner, like the reference
@@ -544,7 +567,7 @@ def save_special_thumbnail(ep, visual, cfg, out_dir, L, horror):
         big = Font(s(104), True)
         words = text.split()
         y = s(26)
-        for line in wrap(d, text, big, W - s(80), 2):
+        for line in wrap(d, text, big, (W * 0.62 if hostimg is not None else W) - s(80), 2):
             x = s(40)
             for w in line.split():
                 last = w == words[-1]

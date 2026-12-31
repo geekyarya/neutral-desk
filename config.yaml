@@ -88,6 +88,13 @@ comments:
   max_per_run: 10             # each reply costs 50 of YouTube's 10,000 daily quota units
   days: 3                     # only comments from the last 3 days
 
+# The channel host: the owner's cartoon + mystery-mask picture (assets/host/ready/) in thumbnails and cut-ins.
+host:
+  enabled: true
+  thumbnail: true            # host on the long-video thumbnail
+  cutins: true               # host with a speech bubble at key moments of the long videos
+  shorts: true               # host in the second half of the Shorts, asking the viewer a question
+
 # Social posting switches (YouTube always posts). Paused while Meta has restricted the business that owns the Page
 # and the Instagram account; set both to true again once the restriction review is done.
 social:

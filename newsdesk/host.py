@@ -124,3 +124,70 @@ def host_images(style="mask"):
         else:
             out.append(mystery_mask(im))
     return out
+
+
+READY = HOST_DIR / "ready"   # processed (masked + cartoon + cut out) host images; safe to keep in the public repo
+
+
+def make_ready(src, out, eyes, width, angle=0, crop=None):
+    """Original photo -> mystery mask -> cut out -> cartoon -> transparent PNG. Originals never leave the machine."""
+    img = Image.open(src).convert("RGB")
+    if crop:
+        img = img.crop(crop)
+    masked = mystery_mask(img, eyes=eyes, width=width, angle=angle)
+    alpha = cutout(masked).getchannel("A")
+    toon = toonify(masked)
+    alpha = alpha.resize(toon.size, Image.LANCZOS)
+    toon = toon.convert("RGBA")
+    toon.putalpha(alpha)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    toon.save(out)
+    return out
+
+
+def ready_images():
+    out = []
+    for p in sorted(READY.glob("*.png")):
+        try:
+            out.append(Image.open(p).convert("RGBA"))
+        except OSError:
+            pass
+    return out
+
+
+def outlined(rgba, color=(255, 255, 255), px=7):
+    """The cut-out with a thick clean outline (sticker look), so it pops against any background."""
+    cv2 = _cv()
+    a = np.array(rgba.getchannel("A"))
+    grown = cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1, 2 * px + 1)))
+    base = Image.new("RGBA", rgba.size, color + (0,))
+    base.putalpha(Image.fromarray(grown))
+    pad = Image.new("RGBA", (rgba.width + 2 * px, rgba.height + 2 * px), (0, 0, 0, 0))
+    pad.alpha_composite(base, (px, px))
+    pad.alpha_composite(rgba, (px, px))
+    return pad
+
+
+def scaled(rgba, height):
+    return rgba.resize((max(1, int(rgba.width * height / rgba.height)), height), Image.LANCZOS)
+
+
+def feathered(rgba, side=0.10, bottom=0.22):
+    """Soften the photo's straight cut edges (left, right, bottom) so a head-and-shoulders crop looks natural."""
+    a = np.array(rgba.getchannel("A"), np.float32)
+    h, w = a.shape
+    x = np.linspace(0, 1, w)
+    fx = np.minimum(np.minimum(x / side, (1 - x) / side), 1)
+    y = np.linspace(0, 1, h)
+    fy = np.minimum((1 - y) / bottom, 1)
+    out = rgba.copy()
+    out.putalpha(Image.fromarray((a * np.clip(fx, 0, 1)[None, :] * np.clip(fy, 0, 1)[:, None]).astype(np.uint8)))
+    return out
+
+
+def bust(height):
+    """The first ready host image as a sticker-style cut-out of the given height, or None."""
+    imgs = ready_images()
+    if not imgs:
+        return None
+    return outlined(feathered(scaled(imgs[0], height)))

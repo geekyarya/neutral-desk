@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageOps
 from . import anchor as anchor_mod
 from .persona import persona
 from .render import ACCENT, AMBER, BG_BOTTOM, BG_TOP, GREEN, WHITE, _cover, _kenburns, _pip_sprites, _VideoReader, encode
+from . import host as host_mod
 from .memes import MEME_SECONDS, make_sticker, paste_sticker
 from .sound import mix
 from .strings import T
@@ -144,6 +145,23 @@ def render_reel(content, cfg, out_dir):
     sd.polygon([(sx + 30, sy + 22), (sx + 30, sy + 62), (sx + 66, sy + 42)], fill=(255, 255, 255))
     sf.draw(sd, (sx + 84, sy + 14), stext, (255, 255, 255))
     total_s = n / FPS
+    hcfg = cfg.get("host") or {}
+    host_pic = host_mod.bust(560) if (hcfg.get("enabled") and hcfg.get("shorts")) else None
+    ask_layer = None
+    if host_pic is not None:
+        ask_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(ask_layer)
+        af = Font(44, True)
+        q = "आप क्या सोचते हैं? कमेंट करें"
+        lines = wrap(ad, q, af, 460, 3)
+        aw = max(af.length(ad, ln) for ln in lines) + 50
+        ah = len(lines) * 58 + 36
+        ax, ay = W - host_pic.width - aw - 6, H - 560 - 40
+        ad.rounded_rectangle([ax, ay, ax + aw, ay + ah], radius=26, fill=(255, 255, 255, 245), outline=(20, 20, 20, 255), width=5)
+        ad.polygon([(ax + aw - 2, ay + ah * 0.4), (ax + aw + 36, ay + ah * 0.55), (ax + aw - 2, ay + ah * 0.7)],
+                   fill=(255, 255, 255, 245), outline=(20, 20, 20, 255))
+        for n_, ln in enumerate(lines):
+            af.draw(ad, (ax + 25, ay + 18 + n_ * 58), ln, (15, 15, 15))
 
     cap_cache = {}
 
@@ -204,6 +222,12 @@ def render_reel(content, cfg, out_dir):
                 img.alpha_composite(caption_layer(ci))
                 frame_cache[key] = img
             img = frame_cache[key].copy()
+        if host_pic is not None and i / FPS > total_s * 0.5:  # the host appears for the second half
+            img = img.convert("RGBA")
+            bob = int(6 * math.sin(i / 6))
+            img.alpha_composite(host_pic, (W - host_pic.width + 10, H - host_pic.height + 30 + bob))
+            if i / FPS > total_s - 5.0:
+                img.alpha_composite(ask_layer)
         if i / FPS > total_s - 3.5:
             img = img.convert("RGBA")
             img.alpha_composite(sub_layer)
