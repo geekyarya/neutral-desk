@@ -193,31 +193,58 @@ def bust(height):
     return outlined(feathered(scaled(imgs[0], height)))
 
 
-def box_head(img, face, front=(255, 214, 40), outline=(20, 20, 20)):
-    """Hide the head under a big yellow cube with a simple friendly face (our own design, not a copy of anyone's).
-    `face` = (x, y, w, h) of the detected face in pixels."""
+def box_head(img, face, body=(24, 24, 30), glow=(255, 214, 64)):
+    """Real photo, head hidden under a sleek matte-black cube with a softly glowing smile (our own design).
+    Rounded edges, light gradient on the faces, a soft shadow on the shoulders. `face` = (x, y, w, h)."""
+    from PIL import ImageFilter
     img = img.convert("RGB")
     x, y, fw, fh = face
-    cx, cy = x + fw / 2, y + fh * 0.42              # head centre (hair makes the head taller than the face)
-    bw, bh = fw * 1.95, fw * 2.05                    # front face of the cube
-    depth = fw * 0.42
+    cx, cy = x + fw / 2, y + fh * 0.40
+    bw, bh = fw * 1.95, fw * 2.05
+    depth = fw * 0.40
     x0, y0, x1, y1 = cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2
-    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(over)
-    shade = lambda c, k: tuple(max(0, min(255, int(v * k))) for v in c)
+    W, H = img.size
+    sc = 3                                           # draw big, shrink: smooth edges
+    def lay(): return Image.new("RGBA", (W * sc, H * sc), (0, 0, 0, 0))
+    def P(pts): return [(a * sc, b * sc) for a, b in pts]
+    # soft shadow under the cube, onto the neck and shoulders
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse([x0 - fw * 0.1, y1 - fw * 0.55, x1 + depth, y1 + fw * 0.45], fill=(0, 0, 0, 150))
+    out = img.convert("RGBA")
+    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(fw * 0.12)))
+    over = lay(); d = ImageDraw.Draw(over)
     top = [(x0, y0), (x1, y0), (x1 + depth, y0 - depth * 0.8), (x0 + depth, y0 - depth * 0.8)]
     side = [(x1, y0), (x1 + depth, y0 - depth * 0.8), (x1 + depth, y1 - depth * 0.8), (x1, y1)]
-    d.polygon(top, fill=shade(front, 1.12) + (255,), outline=outline + (255,))
-    d.polygon(side, fill=shade(front, 0.72) + (255,), outline=outline + (255,))
-    d.rectangle([x0, y0, x1, y1], fill=front + (255,), outline=outline + (255,), width=max(3, int(fw * 0.025)))
-    # face on the cube: two tall eyes and a smile
-    ew, eh = bw * 0.10, bh * 0.20
-    ey = cy - bh * 0.06
+    rim = (70, 70, 84, 255)
+    d.polygon(P(top), fill=(58, 58, 70, 255), outline=rim)
+    d.polygon(P(side), fill=(14, 14, 18, 255), outline=rim)
+    # front face with a vertical sheen
+    front = Image.new("RGBA", (W * sc, H * sc), (0, 0, 0, 0))
+    g = np.zeros((int((y1 - y0) * sc), int((x1 - x0) * sc), 4), np.uint8)
+    t = np.linspace(0, 1, g.shape[1])[None, :]
+    shade = (1.25 - 0.55 * t) * np.ones((g.shape[0], 1))
+    for k in range(3):
+        g[..., k] = np.clip(body[k] * shade * 1.0 + 14, 0, 255)
+    g[..., 3] = 255
+    gi = Image.fromarray(g, "RGBA")
+    m = Image.new("L", gi.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, gi.width - 1, gi.height - 1], radius=int(fw * 0.10 * sc), fill=255)
+    gi.putalpha(m)
+    over.alpha_composite(gi, (int(x0 * sc), int(y0 * sc)))
+    d = ImageDraw.Draw(over)
+    d.rounded_rectangle(P([(x0, y0), (x1, y1)]) and [x0 * sc, y0 * sc, x1 * sc, y1 * sc], radius=int(fw * 0.10 * sc),
+                        outline=rim, width=int(fw * 0.012 * sc))
+    # glowing face: two soft eyes and a smile
+    gl = lay(); g2 = ImageDraw.Draw(gl)
+    ew, eh = bw * 0.085, bw * 0.17
+    ey = cy - bh * 0.07
     for ex in (cx - bw * 0.2, cx + bw * 0.2):
-        d.rounded_rectangle([ex - ew / 2, ey - eh / 2, ex + ew / 2, ey + eh / 2], radius=ew / 2, fill=outline + (255,))
-        d.ellipse([ex - ew * 0.22, ey - eh * 0.32, ex + ew * 0.22, ey - eh * 0.06], fill=(255, 255, 255, 255))
-    d.arc([cx - bw * 0.22, cy + bh * 0.02, cx + bw * 0.22, cy + bh * 0.30], 15, 165, fill=outline + (255,),
-          width=max(5, int(fw * 0.045)))
-    out = img.convert("RGBA")
+        g2.rounded_rectangle([(ex - ew / 2) * sc, (ey - eh / 2) * sc, (ex + ew / 2) * sc, (ey + eh / 2) * sc],
+                             radius=int(ew / 2 * sc), fill=glow + (255,))
+    g2.arc([(cx - bw * 0.2) * sc, (cy + bh * 0.00) * sc, (cx + bw * 0.2) * sc, (cy + bh * 0.26) * sc], 20, 160,
+           fill=glow + (255,), width=int(fw * 0.05 * sc))
+    halo = gl.filter(ImageFilter.GaussianBlur(fw * 0.07 * sc))
+    over.alpha_composite(halo); over.alpha_composite(halo); over.alpha_composite(gl)
+    over = over.resize((W, H), Image.LANCZOS)
     out.alpha_composite(over)
     return out.convert("RGB")
