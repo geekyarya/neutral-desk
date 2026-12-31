@@ -1,0 +1,120 @@
+"""The channel host: the owner's own photos, shown either 'toonified' (cartoon look) or with a 'mystery mask' so the
+person is not easily identified. Used in thumbnails and as a presenter cut-in during videos. Photos are the owner's own
+and live in assets/host/ (never taken from anyone else)."""
+import random
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+
+HOST_DIR = Path(__file__).resolve().parent.parent / "assets" / "host"
+
+
+def _cv():
+    import cv2
+    return cv2
+
+
+def toonify(img, colors=9):
+    """Cartoon look: smooth colour regions plus bold outlines."""
+    cv2 = _cv()
+    w, h = img.size
+    scale = 2 if max(w, h) < 900 else 1
+    img = img.convert("RGB").resize((w * scale, h * scale), Image.LANCZOS)
+    arr = np.array(img)
+    for _ in range(3):
+        arr = cv2.bilateralFilter(arr, 9, 60, 60)
+    gray = cv2.medianBlur(cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY), 7)
+    edges = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 6)
+    # flatten colours (k-means) for the poster look
+    data = np.float32(arr.reshape(-1, 3))
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 12, 1.0)
+    _, labels, centers = cv2.kmeans(data, colors, None, crit, 2, cv2.KMEANS_PP_CENTERS)
+    flat = np.uint8(centers)[labels.flatten()].reshape(arr.shape)
+    cart = cv2.bitwise_and(flat, flat, mask=edges)
+    out = Image.fromarray(cart)
+    out = ImageEnhance.Color(out).enhance(1.35)
+    return ImageEnhance.Contrast(out).enhance(1.1)
+
+
+def _face_box(img):
+    cv2 = _cv()
+    gray = cv2.cvtColor(np.array(img.convert("RGB")), cv2.COLOR_RGB2GRAY)
+    for name in ("haarcascade_frontalface_default.xml", "haarcascade_profileface.xml"):
+        casc = cv2.CascadeClassifier(cv2.data.haarcascades + name)
+        faces = casc.detectMultiScale(gray, 1.1, 4, minSize=(max(40, img.width // 8),) * 2)
+        if len(faces):
+            x, y, fw, fh = max(faces, key=lambda f: f[2] * f[3])
+            return int(x), int(y), int(fw), int(fh)
+    return None
+
+
+def mystery_mask(img, eyes=None, width=None, angle=0):
+    """A black-and-gold masquerade eye mask over the eyes. `eyes` (x, y) = the middle of the eye line in pixels and
+    `width` its width, as measured once per photo (assets/host/meta.json); without them face detection is used."""
+    img = img.convert("RGB")
+    w, h = img.size
+    if eyes:
+        mw0 = int(width or w * 0.3)
+        fw = int(mw0 / 1.05)
+        fh = fw
+        cx0, cy0 = eyes
+        x, y = int(cx0 - fw / 2), int(cy0 - fh * 0.40)
+        box = (x, y, fw, fh)
+    else:
+        box = _face_box(img)
+    if box:
+        x, y, fw, fh = box
+    else:  # no face found: assume the face is in the upper-middle of the photo
+        fw, fh = int(w * 0.45), int(w * 0.45)
+        x, y = (w - fw) // 2, int(h * 0.12)
+    cx, cy = x + fw // 2, y + int(fh * 0.40)  # eye line
+    mw, mh = int(fw * 1.05), int(fh * 0.30)
+    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    pts = [(cx - mw // 2, cy), (cx - mw // 2 + mw // 8, cy - mh // 2), (cx - mw // 6, cy - mh // 2 + mh // 8),
+           (cx, cy - mh // 4), (cx + mw // 6, cy - mh // 2 + mh // 8), (cx + mw // 2 - mw // 8, cy - mh // 2),
+           (cx + mw // 2, cy), (cx + mw // 2 - mw // 10, cy + mh // 2), (cx + mw // 5, cy + mh // 3),
+           (cx, cy + mh // 6), (cx - mw // 5, cy + mh // 3), (cx - mw // 2 + mw // 10, cy + mh // 2)]
+    d.polygon(pts, fill=(12, 12, 16, 255), outline=(230, 184, 60, 255))
+    d.line(pts + [pts[0]], fill=(230, 184, 60, 255), width=max(2, fw // 40))
+    for ex in (cx - mw // 4, cx + mw // 4):  # eye holes (darker, with a gold rim)
+        d.ellipse([ex - mw // 11, cy - mh // 9, ex + mw // 11, cy + mh // 9], fill=(0, 0, 0, 255),
+                  outline=(230, 184, 60, 255), width=max(1, fw // 70))
+    d.ellipse([cx - mw // 40, cy - mh // 2 - mh // 10, cx + mw // 40, cy - mh // 2 + mh // 12], fill=(230, 184, 60, 255))
+    if angle:  # tilt the mask with the head, around the eye line
+        over = over.rotate(angle, center=(cx, cy), resample=Image.BICUBIC)
+    out = img.convert("RGBA")
+    out.alpha_composite(over)
+    return out.convert("RGB")
+
+
+def cutout(img):
+    """Person cut out from the background (GrabCut), as RGBA with a soft edge. Works best on plain backgrounds."""
+    cv2 = _cv()
+    arr = np.array(img.convert("RGB"))
+    h, w = arr.shape[:2]
+    mask = np.zeros((h, w), np.uint8)
+    rect = (int(w * 0.03), int(h * 0.02), int(w * 0.94), int(h * 0.96))
+    bgd, fgd = np.zeros((1, 65)), np.zeros((1, 65))
+    cv2.grabCut(arr, mask, rect, bgd, fgd, 6, cv2.GC_INIT_WITH_RECT)
+    alpha = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+    alpha = cv2.GaussianBlur(cv2.morphologyEx(alpha, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), (7, 7), 0)
+    out = Image.fromarray(arr).convert("RGBA")
+    out.putalpha(Image.fromarray(alpha))
+    return out
+
+
+def host_images(style="mask"):
+    """The owner's photos from assets/host/, processed in the chosen style ('mask' or 'toon' or 'both')."""
+    out = []
+    for p in sorted(HOST_DIR.glob("*.*")):
+        try:
+            im = Image.open(p).convert("RGB")
+        except OSError:
+            continue
+        if style in ("toon", "both"):
+            out.append(toonify(mystery_mask(im) if style == "both" else im))
+        else:
+            out.append(mystery_mask(im))
+    return out
