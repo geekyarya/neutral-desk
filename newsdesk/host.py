@@ -90,7 +90,13 @@ def mystery_mask(img, eyes=None, width=None, angle=0):
 
 
 def cutout(img):
-    """Person cut out from the background (GrabCut), as RGBA with a soft edge. Works best on plain backgrounds."""
+    """Person cut out from the background, as RGBA. Uses the small u2netp model (rembg) when installed; otherwise
+    GrabCut, which only works on plain backgrounds."""
+    try:
+        from rembg import new_session, remove
+        return remove(img.convert("RGB"), session=new_session("u2netp")).convert("RGBA")
+    except Exception:
+        pass
     cv2 = _cv()
     arr = np.array(img.convert("RGB"))
     h, w = arr.shape[:2]
