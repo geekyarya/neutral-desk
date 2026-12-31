@@ -63,6 +63,9 @@ def build_metadata(episode, cfg):
         tg = cfg["channel"].get("telegram_url")
         if tg:
             desc = f"Telegram पर जुड़िए: {tg}\n\n" + desc
+        from .policy import FOOTER
+        if "AI assistance" not in desc:
+            desc = desc.rstrip() + FOOTER
         return {"title": episode["title"], "description": desc[:4900], "tags": tags}
     t = T(cfg)
     name = cfg["channel"]["name"]
@@ -209,6 +212,14 @@ def upload(episode, cfg, out_dir, interactive=True):
     yt = build("youtube", "v3", credentials=credentials(interactive))
     try:
         sched = cfg["youtube"].get("schedule") or {}  # steady release times (India time), e.g. long: "19:00"
+        if not episode.get("video_id") and episode.get("format"):
+            from .policy import recent_titles, review
+            blockers, warnings = review(episode, cfg, recent_titles(yt))
+            for w_ in warnings:
+                print("Policy warning:", w_)
+            if blockers:
+                print("Upload held back by the monetisation guard:", "; ".join(blockers))
+                return episode
         if not episode.get("video_id"):
             episode["video_id"] = upload_video(
                 yt, cfg, out_dir / "episode.mp4", build_metadata(episode, cfg), out_dir / "thumbnail.jpg",
