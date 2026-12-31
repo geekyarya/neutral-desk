@@ -284,3 +284,29 @@ def box_head(img, face, glow=(255, 205, 70)):
     over = over.resize((W, H), Image.LANCZOS)
     base.alpha_composite(over)
     return base.convert("RGB")
+
+
+def toonify_heavy(img, colors=6):
+    """A strongly stylised cartoon: big flat colour regions, thick outlines and no fine facial detail, so the person
+    is not easy to recognise but the pose and expression still read."""
+    cv2 = _cv()
+    img = img.convert("RGB")
+    w, h = img.size
+    sc = 900 / max(w, h)
+    arr = np.array(img.resize((int(w * sc), int(h * sc)), Image.LANCZOS))
+    small = cv2.resize(arr, (arr.shape[1] // 3, arr.shape[0] // 3), interpolation=cv2.INTER_AREA)   # drop fine detail
+    small = cv2.cvtColor(small, cv2.COLOR_RGB2BGR)
+    for _ in range(4):
+        small = cv2.bilateralFilter(small, 9, 80, 9)
+    arr2 = cv2.resize(cv2.cvtColor(small, cv2.COLOR_BGR2RGB), (arr.shape[1], arr.shape[0]), interpolation=cv2.INTER_CUBIC)
+    arr2 = cv2.GaussianBlur(arr2, (0, 0), 2.2)
+    gray = cv2.medianBlur(cv2.cvtColor(arr2, cv2.COLOR_RGB2GRAY), 9)
+    edges = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 15, 7)
+    edges = cv2.erode(edges, np.ones((3, 3), np.uint8))          # thicker black lines
+    data = np.float32(arr2.reshape(-1, 3))
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 15, 1.0)
+    _, labels, centers = cv2.kmeans(data, colors, None, crit, 3, cv2.KMEANS_PP_CENTS if False else cv2.KMEANS_PP_CENTERS)
+    flat = np.uint8(centers)[labels.flatten()].reshape(arr2.shape)
+    out = Image.fromarray(cv2.bitwise_and(flat, flat, mask=edges))
+    out = ImageEnhance.Color(out).enhance(1.5)
+    return ImageEnhance.Contrast(out).enhance(1.15)

@@ -92,8 +92,8 @@ comments:
 host:
   enabled: true
   thumbnail: true            # host on the long-video thumbnail
-  cutins: true               # host with a speech bubble at key moments of the long videos
-  shorts: true               # host in the second half of the Shorts, asking the viewer a question
+  cutins: false              # host with a speech bubble at key moments of the long videos
+  shorts: false              # host in the second half of the Shorts, asking the viewer a question
 
 # Social posting switches (YouTube always posts). Paused while Meta has restricted the business that owns the Page
 # and the Instagram account; set both to true again once the restriction review is done.
