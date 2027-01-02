@@ -16,7 +16,7 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
 TOKEN = ROOT / "token_comments.json"
 SECRET = ROOT / "client_secret.json"
 
-PROMPT = """You manage the YouTube channel "Only Masala" (Hindi cricket news and explainers). Below are viewer comments
+PROMPT = """You manage the YouTube channel "Kriket" (Hindi cricket news and explainers). Below are viewer comments
 that have no reply yet. For each one decide whether to reply, and if so write the reply.
 Reply ONLY to comments that are friendly, appreciative, on-topic, or a simple question you can answer from the video
 title. SKIP (set "skip": true) anything that is: hostile or abusive, political or communal or about religion/caste,

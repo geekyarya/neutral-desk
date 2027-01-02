@@ -64,7 +64,7 @@ REPORTS:
 {reports}
 {reactions}"""
 
-MYSTERY_PROMPT = """You write 20-30 second "mystery" Reels for a fact-first channel called Only Masala.
+MYSTERY_PROMPT = """You write 20-30 second "mystery" Reels for a fact-first channel called Kriket.
 First decide whether the topic is safe: if it is about a real person's death or disappearance, a crime or its
 victims, a child, a communal or terror incident, or an event from the last 30 years that could hurt someone, return
 only {{"skip": true}}.
@@ -76,7 +76,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-SUPERNATURAL_PROMPT = """You write 20-30 second "strange news" Reels for a fact-first channel called Only Masala.
+SUPERNATURAL_PROMPT = """You write 20-30 second "strange news" Reels for a fact-first channel called Kriket.
 Below are recent news headlines. Pick the ONE item that is a genuine news report about a strange, unexplained
 or supernatural CLAIM in India (e.g. villagers report a ghost, a UFO sighting, an arrest for black magic).
 Ignore ads, products, films, Halloween events, metaphors like "ghost employees", and anything violent toward a
