@@ -288,10 +288,58 @@ class Speaker:
         self.last_engine = "edge"
         return np.concatenate(parts), 24000
 
+    # ---------------- Parler (Daily Curio's voice: realistic, a direction for every line) ----------------
+    PARLER_MOODS = {"intro": "energetic", "story": "normal", "calm": "calm", "angry": "energetic", "upbeat": "energetic",
+                    "somber": "calm", "serious": "reveal", "hushed": "suspense", "default": "normal"}
+    REVEAL = ("सच", "लेकिन", "मगर", "हैरान", "अचानक", "दरअसल", "सबसे बड़ा", "खुलासा", "असली", "लेकिन")
+
+    def _parler_lines(self, text, mood):
+        import re
+        base = self.PARLER_MOODS.get(mood, "normal")
+        sents = [x.strip() for x in re.split(r"(?<=[.!?\u0964])\s+", text.strip()) if x.strip()] or [text]
+        out = []
+        for i, sn in enumerate(sents):
+            st = base
+            if i == 0 and mood in ("intro", "story", "default", "calm"):
+                st = "energetic"                      # the hook: fast and bright
+            elif "?" in sn:
+                st = "energetic"                      # questions lift
+            elif any(w in sn for w in self.REVEAL) and base != "suspense":
+                st = "reveal"                         # turns and reveals: slow and weighty
+            elif i == len(sents) - 1 and len(sents) > 2:
+                st = "calm"                           # the last line settles
+            out.append((sn, st))
+        return out
+
+    def _parler(self, text, mood):
+        if getattr(self, "_narrator", None) is None:
+            import os
+            if not os.environ.get("HF_TOKEN"):
+                raise RuntimeError("HF_TOKEN is not set")
+            from .parler_voice import Narrator
+            self._narrator = Narrator(self.t.get("parler_speaker", "Aman"))
+        lines = self._parler_lines(text, mood)
+        clips = self._narrator.synth_many(lines)
+        parts = []
+        for (sn, st), c in zip(lines, clips):
+            gap = 0.45 if st == "reveal" else 0.22
+            parts += [c, np.zeros(int(24000 * gap), np.float32)]
+        a = np.concatenate(parts)
+        self.last_engine = "parler"
+        return (np.clip(a, -1, 1) * 32767).astype(np.int16), 24000
+
     def say(self, text, path, pause=0.0, mood="default"):
         """Write text as speech to a wav file; returns the duration in seconds."""
         audio = None
-        if self.engine == "edge" and not self.edge_off:
+        if self.engine == "parler" and not getattr(self, "parler_off", False):
+            try:
+                pcm, rate = self._parler(text, mood)
+                audio = _ffmpeg_audio(pcm, rate, "highpass=f=70,alimiter=limit=0.97")
+            except Exception as e:
+                print(f"   Parler voice unavailable ({str(e)[:140]}); using the Edge voice")
+                self.parler_off = True
+                self.engine = "edge"
+        if audio is None and self.engine == "edge" and not self.edge_off:
             try:
                 pcm, rate = self._edge(text, mood)
                 audio = _ffmpeg_audio(pcm, rate, "highpass=f=70,alimiter=limit=0.97")
@@ -356,7 +404,10 @@ def synthesize_episode(episode, cfg, out_dir):
             break
         print(f"   voices got mixed ({', '.join(dict.fromkeys(used))}): redoing the episode in one voice")
         last = used[-1]
-        if last == "edge":
+        if "parler" in used:
+            speaker.parler_off = True  # the Parler voice dropped out part-way: redo everything with Edge
+            speaker.engine = "edge"
+        elif last == "edge":
             speaker.gemini_off = True  # edge worked last: stay on it (a failure falls through to the offline voice)
         elif last.startswith("gemini:") and not speaker.pinned:
             speaker.pinned = last.split(":", 1)[1]

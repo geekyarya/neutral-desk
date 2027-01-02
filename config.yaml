@@ -58,7 +58,8 @@ llm:
 # hi_IN-priyamvada-medium (female). English: en/en_US/ryan/medium/en_US-ryan-medium
 tts:
   engine: "piper"            # default engine; a persona can choose "gemini" (expressive, uses GEMINI_API_KEY)
-  long_engine: "edge"        # long videos use the free Edge neural voice (consistent, no daily quota)
+  long_engine: "parler"      # long videos: Indic Parler-TTS (Daily Curio's voice, needs HF_TOKEN); falls back to Edge
+  parler_speaker: "Aman"
   edge_voice: "hi-IN-MadhurNeural"   # male; hi-IN-SwaraNeural is the female voice
   edge_rate: "+50%"          # 1.5x speed
   gemini_models: ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts",
