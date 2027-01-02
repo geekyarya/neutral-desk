@@ -42,10 +42,14 @@ def _account(token, v):
     print("  direct Page lookup failed:", r.status_code, r.text[:200])
     pages = _check(requests.get(f"{FB_BASE}/{v}/me/accounts", timeout=30, params={
         "fields": "access_token,instagram_business_account{id,username}", "access_token": token}))["data"]
+    want = os.environ.get("IG_USERNAME", "bakaiti").lower()
+    seen = [(pg.get("instagram_business_account") or {}).get("username") for pg in pages]
+    print("  Instagram accounts this token can reach:", [u for u in seen if u])
     for page in pages:
-        if page.get("instagram_business_account"):
-            ig = page["instagram_business_account"]
+        ig = page.get("instagram_business_account")
+        if ig and want in (ig.get("username") or "").lower():  # never post to some other account by accident
             return FB_BASE, ig["id"], ig.get("username"), page["access_token"]
+    raise RuntimeError(f"The token cannot reach an Instagram account named like '{want}'; re-do the consent step and tick the Bakaiti Page and Instagram account")
     raise RuntimeError("No Instagram professional account is linked to a Facebook Page this token can manage")
 
 
