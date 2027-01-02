@@ -222,7 +222,7 @@ def stage_pack(cfg, d, ep):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["script", "audio", "video", "shorts", "upload", "all", "auth", "auth-comments", "replies", "pack", "weekly",
+    ap.add_argument("stage", choices=["script", "audio", "video", "shorts", "upload", "all", "auth", "auth-comments", "replies", "ig-replies", "pack", "weekly",
                                        "reel", "reel-publish", "fb-video", "reel-youtube"])
     ap.add_argument("--date", help="episode date folder (default today)")
     ap.add_argument("--upload", action="store_true", help="with 'all': also upload")
@@ -236,6 +236,9 @@ def main():
     if a.stage == "auth-comments":
         from newsdesk.replies import authorize
         return authorize()
+    if a.stage == "ig-replies":
+        from newsdesk.ig_replies import run as run_ig_replies
+        return run_ig_replies(cfg)
     if a.stage == "replies":
         from newsdesk.replies import run as run_replies
         return run_replies(cfg)

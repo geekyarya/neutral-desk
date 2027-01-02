@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 15
     env:
       HAS_TOKEN: ${{ secrets.YT_TOKEN_COMMENTS != '' }}
+      HAS_IG: ${{ secrets.IG_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +41,13 @@ jobs:
           YT_TOKEN_COMMENTS: ${{ secrets.YT_TOKEN_COMMENTS }}
           REPLIES_LIVE: ${{ github.event_name == 'workflow_dispatch' && (inputs.live && 'true' || 'false') || '' }}
         run: python run.py replies
+      - name: Reply to Instagram comments
+        if: env.HAS_IG == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          REPLIES_LIVE: ${{ github.event_name == 'workflow_dispatch' && (inputs.live && 'true' || 'false') || '' }}
+        run: python run.py ig-replies
       - name: No comment token yet
         if: env.HAS_TOKEN != 'true'
         run: echo "YT_TOKEN_COMMENTS is not set; nothing to do (see README, comment replies)."
