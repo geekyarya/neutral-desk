@@ -179,7 +179,7 @@ def stage_reel(cfg, a):
         with open(os.environ["GITHUB_ENV"], "a") as env:
             social = cfg.get("social") or {}
             env.write(f"REEL_ID={reel_id}\nREEL_YT={'true' if slot.get('youtube') else 'false'}\n"
-                      f"REEL_IG={'true' if social.get('instagram', True) else 'false'}\n"
+                      f"REEL_IG={'true' if social.get('instagram', True) and slot.get('instagram', slot.get('youtube', False)) else 'false'}\n"
                       f"REEL_FB={'true' if social.get('facebook', True) else 'false'}\n")
     print(f"Reel ready: {d / 'reel.mp4'}")
 

@@ -96,10 +96,10 @@ host:
   cutins: false              # host with a speech bubble at key moments of the long videos
   shorts: false              # host in the second half of the Shorts, asking the viewer a question
 
-# Social posting switches (YouTube always posts). Paused while Meta has restricted the business that owns the Page
-# and the Instagram account; set both to true again once the restriction review is done.
+# Social posting switches (YouTube always posts). Instagram posts only the slots marked youtube: true
+# (3 a day to start; add `instagram: true` to a slot to post it too). Facebook stays off.
 social:
-  instagram: false
+  instagram: true
   facebook: false
 
 youtube:
