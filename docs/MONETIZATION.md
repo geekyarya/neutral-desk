@@ -1,4 +1,4 @@
-# Kriket: monetisation checklist
+# Doosra: monetisation checklist
 
 Based on YouTube's own pages (support.google.com/youtube/answer/72851 and /1311392). Re-read them before applying.
 

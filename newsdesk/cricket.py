@@ -23,7 +23,7 @@ CRICKET_QUERIES = ["cricket match stadium", "India cricket team"]
 
 def _prompts():
     from .reels import COMMON_RULES, extra_keys
-    news = """You write 20-30 second cricket news Reels for a fact-first channel called Kriket.
+    news = """You write 20-30 second cricket news Reels for a fact-first channel called Doosra.
 Below are recent cricket headlines from different outlets. Pick the ONE most controversial or hotly debated story
 Indian fans are arguing about, preferring the story the MOST outlets in the list are covering (that is what people search for) (a row, spat, selection or captaincy debate, umpiring or DRS dispute, ban, criticism of a
 player or board); if nothing is controversial, pick the biggest India story. Present what each side says, what is
@@ -38,7 +38,7 @@ prediction. If nothing is about cricket involving India, return {{"index": []}}.
 ITEMS:
 {items}
 """
-    stats = """You write 20-30 second cricket "stats face-off" Reels for a fact-first channel called Kriket.
+    stats = """You write 20-30 second cricket "stats face-off" Reels for a fact-first channel called Doosra.
 Compare {a} and {b} using ONLY the numbers below (from Wikipedia, as of {date}). Hook with a question
 fans argue about, give 3-4 striking head-to-head numbers, then a fair verdict (who leads in what; both have strengths).
 Do not invent any number, rank or record that is not in the data. Say the stats are as per Wikipedia.
@@ -47,7 +47,7 @@ Do not invent any number, rank or record that is not in the data. Say the stats 
 
 {style}
 """
-    celeb = """You write 20-30 second celebrity news Reels for a fact-first channel called Kriket.
+    celeb = """You write 20-30 second celebrity news Reels for a fact-first channel called Doosra.
 Below are recent headlines about Indian film, TV, music and sports celebrities. Pick the ONE most talked-about
 item about a public CONTROVERSY or row involving their public conduct or public statements (a backlash, boycott call,
 spat, criticism, legal notice, clash with another celebrity or institution, a remark that sparked debate). Use all items about that same story. Attribute everything to the outlet
@@ -64,7 +64,7 @@ guilty; stay with their public conduct, never their private life.
 ITEMS:
 {items}
 """
-    cars = """You write 20-30 second car news Reels for a fact-first channel called Kriket.
+    cars = """You write 20-30 second car news Reels for a fact-first channel called Doosra.
 Below are recent headlines about cars, bikes and EVs in India. Pick the ONE most interesting item for Indian
 buyers (a launch, price, new feature, EV news, sales record, recall). Use all items about that same story. State
 prices, specs and dates ONLY if they appear in the items; attribute them ("according to ..."); never invent a number.

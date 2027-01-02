@@ -49,7 +49,7 @@ SCENE_KEYS = """- "title": a punchy Hinglish YouTube title (max 62 characters) w
   "text": a punchy on-screen phrase of at most 4 words in Hinglish for key moments, otherwise "",
   "hl": 1 to 3 words copied exactly from "line" to highlight on screen (numbers, key terms)}}}}."""
 
-BUSINESS_PROMPT = """You write a Hindi YouTube long-form BUSINESS CASE STUDY for the fact-first channel Kriket.
+BUSINESS_PROMPT = """You write a Hindi YouTube long-form BUSINESS CASE STUDY for the fact-first channel Doosra.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns a death,
 a crime against a person, a child, or a communal incident, return only {{"skip": true}}.
 Chapters in order: 1 an intriguing hook and the company today, 2 how it started, 3 the big idea that made it grow,
@@ -62,7 +62,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-EXPLAINER_PROMPT = """You write a Hindi YouTube long-form EXPLAINER ("interesting things") for the fact-first channel Kriket.
+EXPLAINER_PROMPT = """You write a Hindi YouTube long-form EXPLAINER ("interesting things") for the fact-first channel Doosra.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns violence,
 a crime against a person, a child, or a communal incident, return only {{"skip": true}}.
 Structure: a curiosity hook (a surprising question), then why this matters, how it works or how it began, the key
@@ -75,7 +75,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-CRICKET_PROMPT = """You write a Hindi YouTube CRICKET NEWS ROUNDUP for the fact-first channel Kriket.
+CRICKET_PROMPT = """You write a Hindi YouTube CRICKET NEWS ROUNDUP for the fact-first channel Doosra.
 Below are recent cricket headlines, each with its outlet. Pick the 6 stories Indian fans care most about (India
 matches and series, India players, board and selection decisions, big debates), most important first; each story is
 one chapter. Use ONLY facts in the items: attribute them ("according to ..."), never invent scores, quotes,
@@ -89,7 +89,7 @@ ITEMS:
 {items}
 """
 
-SCAM_PROMPT = """You write a Hindi YouTube long-form SCAM STORY for the fact-first channel Kriket.
+SCAM_PROMPT = """You write a Hindi YouTube long-form SCAM STORY for the fact-first channel Doosra.
 Topic: {topic}. Use ONLY the Wikipedia text below. First decide whether it is safe: if it mainly concerns violence,
 a child, a communal incident, or an accusation against someone that the text does not present as established
 (convicted, found liable, or officially concluded), return only {{"skip": true}}.
@@ -104,7 +104,7 @@ WIKIPEDIA TEXT:
 {text}
 """
 
-HORROR_PROMPT = """You write a Hindi YouTube HORROR STORY for the channel Kriket. It is ENTIRELY FICTION, original,
+HORROR_PROMPT = """You write a Hindi YouTube HORROR STORY for the channel Doosra. It is ENTIRELY FICTION, original,
 told by the narrator in first person. Seed idea: {theme}.
 Rules: no real people, real named places, brands, religions or communities as villains; no gore, no sexual
 content, no harm to children, no suicide, no real crimes. Scare with atmosphere, suspense and small details, build slowly
@@ -291,9 +291,9 @@ def _episode(cfg, fmt, res, chapters, sources, today):
     else:
         lines += ["", "स्रोत:"] + [(f"• {s['outlet']}: {s['url']}" if s.get("url") else f"• {s['outlet']}") for s in sources]
         lines += ["", "सारी जानकारी सार्वजनिक स्रोतों पर आधारित है; जहाँ बात साबित नहीं हुई, वहाँ उसे आरोप कहा गया है।"]
-    tags = {"business": "#casestudy #business #hindi #kriket", "explainer": "#explained #interesting #hindi #kriket",
-            "cricket": "#cricket #cricketnews #teamindia #hindi #kriket", "scam": "#scam #fraud #hindi #kriket",
-            "horror": "#horrorstory #darawanikahani #hindi #kriket"}[fmt]
+    tags = {"business": "#casestudy #business #hindi #doosra", "explainer": "#explained #interesting #hindi #doosra",
+            "cricket": "#cricket #cricketnews #teamindia #hindi #doosra", "scam": "#scam #fraud #hindi #doosra",
+            "horror": "#horrorstory #darawanikahani #hindi #doosra"}[fmt]
     credits = list(dict.fromkeys(sc["credit"] for seg in segs for sc in seg.get("scenes") or [] if sc.get("credit")))
     if credits:
         lines += ["", "Photos: " + "; ".join(credits[:30])]
