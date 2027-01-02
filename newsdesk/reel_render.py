@@ -86,6 +86,8 @@ def render_reel(content, cfg, out_dir):
         outro = content["outro"]
     wav = out_dir / "voice.wav"
     speaker = Speaker(cfg)
+    if cfg["tts"].get("short_engine"):
+        speaker.engine = cfg["tts"]["short_engine"]  # Aman (Parler) for Reels too; falls back to Edge by itself
     angry = bool(content.get("angry")) and not content.get("tragedy")
     mood = "serious" if content.get("tragedy") else "angry" if angry else "calm"
     speaker.say(f"{content['script']} {outro}", wav, 0.5, mood)

@@ -59,6 +59,7 @@ llm:
 tts:
   engine: "piper"            # default engine; a persona can choose "gemini" (expressive, uses GEMINI_API_KEY)
   long_engine: "parler"      # long videos: Indic Parler-TTS (Daily Curio's voice, needs HF_TOKEN); falls back to Edge
+  short_engine: "parler"     # Reels and Shorts: the same Aman voice (falls back to Edge if HF_TOKEN is missing)
   parler_speaker: "Aman"
   edge_voice: "hi-IN-MadhurNeural"   # male; hi-IN-SwaraNeural is the female voice
   edge_rate: "+50%"          # 1.5x speed
