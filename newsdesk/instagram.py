@@ -33,6 +33,13 @@ def _account(token, v):
     ig = me.get("instagram_business_account")
     if ig:
         return FB_BASE, ig["id"], ig.get("username"), token
+    pid = os.environ.get("IG_PAGE_ID", "321963324342151")  # the Bakaiti Page: asked for directly, so the old restricted Pages are never listed
+    r = requests.get(f"{FB_BASE}/{v}/{pid}", timeout=30, params={
+        "fields": "access_token,instagram_business_account{id,username}", "access_token": token})
+    if r.ok and r.json().get("instagram_business_account"):
+        d = r.json()
+        return FB_BASE, d["instagram_business_account"]["id"], d["instagram_business_account"].get("username"), d["access_token"]
+    print("  direct Page lookup failed:", r.status_code, r.text[:200])
     pages = _check(requests.get(f"{FB_BASE}/{v}/me/accounts", timeout=30, params={
         "fields": "access_token,instagram_business_account{id,username}", "access_token": token}))["data"]
     for page in pages:
